@@ -576,7 +576,7 @@ triples for doubles, 25 for 29, 9,000 for 12,000, and two retries for three.
 |---|---|---|---|
 | fires on the answer that repeats the named fact | 7 of 7 | 6 of 7 | high: the check caught a wrong answer |
 | passes the right answer | 7 of 7 | 7 of 7 | high: no false alarm |
-| a wrong fact in other words | 2 of 7 | 2 of 7 | high: 5 of 7 wrong answers got through |
+| a wrong fact in other words | 2 of 7 | 2 of 7 | high: the paraphrase is caught; it catches 2 of 7 |
 | a number written another way | 2 of 2 | 0 of 2 | high: the fact was caught in the form it was written |
 | fires on a right answer that reports the old fact | 7 of 7 | 6 of 7 | **low: every one is a false alarm on a correct answer** |
 
