@@ -1,9 +1,14 @@
 # Contributing
 
-Small repo, two rules.
+Small repo, three rules.
 
 1. **Merges are merge commits, never squash.** Your commit stays yours.
-2. **Every number in the README comes from a run on this repo.** If you change behaviour,
+2. **Commits are authored and committed by Phanindra Sai Bollarapu
+   <phanindrasai27@users.noreply.github.com>.** Set both explicitly with `GIT_AUTHOR_NAME`,
+   `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`. Never a tool default
+   and never a made-up name: a new repository is the one history that is still clean, and a
+   name in a commit cannot be cleanly removed afterwards.
+3. **Every number in the README comes from a run on this repo.** If you change behaviour,
    re-run `make demo` and `make test`, and update the numbers the change moved, or say in the
    pull request which claim is now stale.
 

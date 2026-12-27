@@ -40,6 +40,7 @@ class Case:
     expected: dict
     source: dict
     why: str = ""
+    history: list = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -120,3 +121,59 @@ def load_one(state: Path, case_id: str) -> Case:
     if not path.is_file():
         raise SystemExit(f"no case {case_id!r} in {state}/cases")
     return Case(**json.loads(path.read_text(encoding="utf-8")))
+
+
+def moved(case: Case, evidence: list) -> dict:
+    """Whether the passage this case was built on is still the passage in the run.
+
+    This is a maintenance signal, not a verdict. It says the source moved underneath the case,
+    and it says nothing about whether the answer is right: a case whose passage changed may
+    still be correct, and a case whose passage is untouched may still be broken. It is kept
+    separate from the checks for that reason, and it never changes an exit code.
+
+    Nothing new is recorded for it. The case keeps the text it was built on and the run carries
+    the text now, so the comparison needs no field and no capture.
+    """
+    gold = case.expected.get("gold") or ""
+    if not gold:
+        return {}
+    stored = next((e.get("text", "") for e in case.evidence if e.get("source") == gold), None)
+    if stored is None:
+        return {}
+    now = next((e.get("text", "") for e in (evidence or []) if e.get("source") == gold), None)
+    if now is None:
+        return {"case": case.id, "source": gold,
+                "reason": "the passage is not in this run"}
+    if stored.strip() != now.strip():
+        return {"case": case.id, "source": gold,
+                "reason": "the passage has changed since this case was captured"}
+    return {}
+
+
+def recapture(case: Case, answer: str, evidence: list = None) -> Case:
+    """The same case, with the expectation taken from an answer about the current source.
+
+    The failure stays: `observed` is still the answer that was wrong. What changes is the right
+    answer and the facts that make it right, and the old expectation is kept in `history` so the
+    change is visible rather than silent. This does not decide that the new answer is right; it
+    records that somebody ran the agent against the current source and accepted what came back.
+
+    The passages are refreshed too, when the run printed them, so the case is built on the source
+    as it is now. Without that the maintenance list could never clear and would teach people to
+    ignore it.
+    """
+    if not (answer or "").strip():
+        raise ValueError(f"{case.id}: the agent printed no answer, so there is nothing to accept")
+    old = dict(case.expected)
+    facts = T.anchors(answer, case.observed)
+    history = list(case.history) + [{
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "expected": old,
+        "why": "re-captured from an answer about the current source",
+    }]
+    fields = case.as_dict()
+    fields["expected"] = {**old, "answer": answer, "must_contain": facts, "derived": True}
+    fields["history"] = history
+    if evidence:
+        fields["evidence"] = list(evidence)
+    return Case(**fields)

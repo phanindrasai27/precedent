@@ -3,6 +3,7 @@
   add     freeze one turn from a transcript as a case
   scan    propose cases from the turns where a person corrected the agent
   check   replay every case against the agent, or re-check the answers already recorded
+  recapture  take a new expectation from an answer about the current source
   claim   write the case results as claims in the shared record
   show    one case in full, as a person reads it
 
@@ -84,6 +85,7 @@ def cmd_check(args) -> int:
         print("pass --agent or --recorded, not both", file=sys.stderr)
         return 2
     results = []
+    moved = []
     command = "precedent check --recorded" if not args.agent else f"precedent check --agent {args.agent!r}"
     for case in cases:
         if args.agent:
@@ -92,6 +94,10 @@ def cmd_check(args) -> int:
                 results.append(checks.CaseResult(case.id, case.klass, "unproven", "", [], error))
                 continue
             results.append(checks.check(case, answer, used, evidence))
+            # a maintenance signal, not a verdict: it never reaches the exit code below
+            note = case_mod.moved(case, evidence)
+            if note:
+                moved.append(note)
         else:
             results.append(checks.check(case, case.observed, []))
 
@@ -108,7 +114,8 @@ def cmd_check(args) -> int:
 
     if args.json:
         print(json.dumps({"command": command, "exit": exit_code,
-                          "results": [r.as_dict() for r in results]}, indent=1))
+                          "results": [r.as_dict() for r in results],
+                          "moved": moved}, indent=1))
     else:
         print(f"precedent check  {'recorded answers' if not args.agent else args.agent}")
         print(f"  {len(results)} case(s): {len(passed)} pass, {len(failed)} fail, {len(unproven)} unproven")
@@ -117,6 +124,14 @@ def cmd_check(args) -> int:
         if failed:
             print("  a failing case says which fact is missing and what the right answer is;")
             print("  `precedent show <case>` prints it in full")
+        if moved:
+            print("")
+            print("  built on passages that have changed since capture")
+            print("  (a maintenance list, not a check: no verdict, no colour, no exit code)")
+            for note in moved:
+                print(f"    {note['case']}  {note['source']}  {note['reason']}")
+            print("  if the source moved and the answer is now right, re-capture the case:")
+            print(f"    precedent recapture --agent {args.agent!r}")
 
     state = _state(args)
     state.mkdir(parents=True, exist_ok=True)
@@ -124,6 +139,75 @@ def cmd_check(args) -> int:
         {"command": command, "exit": exit_code, "results": [r.as_dict() for r in results]},
         indent=1) + "\n", encoding="utf-8")
     return exit_code
+
+
+def cmd_recapture(args) -> int:
+    """Take a new expectation from an answer about the current source, and say what changed."""
+    cases = case_mod.load_all(_state(args))
+    if args.case:
+        cases = [c for c in cases if c.id == args.case]
+    if not cases:
+        print(f"no cases in {_state(args)}/cases", file=sys.stderr)
+        return 2
+    if not args.agent:
+        print("recapture needs --agent: the new expectation comes from an answer, not from this "
+              "tool", file=sys.stderr)
+        return 2
+
+    written = 0
+    refused = 0
+    for case in cases:
+        answer, used, error, evidence = replay.run(case, args.agent, timeout=args.timeout)
+        if error:
+            print(f"  {case.id}  skipped: {error}")
+            continue
+        dropped = [f for f in (case.expected.get("must_contain") or [])
+                   if f.lower() not in answer.lower()]
+        if dropped and not args.accept_dropped_facts:
+            # the anchors are the only record of what this case used to require, so they are the
+            # guard: a re-capture cannot quietly lower the bar it was built to hold
+            print(f"  {case.id}  refused: the new answer does not carry what this case requires: "
+                  f"{', '.join(dropped)}")
+            print("           re-capturing would lower the bar this case was built to hold, and the")
+            print("           case's own anchors are the only record of it. Read the answer against")
+            print("           the source; if the source moved and the answer is right, run it again")
+            print("           with --accept-dropped-facts.")
+            refused += 1
+            continue
+        try:
+            fresh = case_mod.recapture(case, answer, evidence)
+        except ValueError as exc:
+            print(f"  {exc}")
+            continue
+        old_answer = " ".join((case.expected.get("answer") or "").split())
+        new_answer = " ".join(fresh.expected["answer"].split())
+        if old_answer == new_answer:
+            print(f"  {case.id}  unchanged")
+            continue
+        note = case_mod.moved(case, evidence)
+        print(f"  {case.id}")
+        print(f"    was  {old_answer[:160]}")
+        print(f"    now  {new_answer[:160]}")
+        print(f"    facts {', '.join(fresh.expected['must_contain']) or '(none)'}")
+        if dropped:
+            print(f"    accepted with --accept-dropped-facts: this answer drops "
+                  f"{', '.join(dropped)}")
+            print("    that is now what the case requires. If it is not right, fix the agent, "
+                  "not the case.")
+        if note:
+            print(f"    source moved: {note['reason']}")
+        print("    the failure this case records is unchanged; only the right answer moves")
+        if args.apply:
+            case_mod.save(fresh, _state(args))
+            written += 1
+    if args.apply:
+        print(f"\n  {written} case(s) re-captured")
+    else:
+        print("\n  nothing written; run it again with --apply to write these")
+    if refused:
+        print(f"  {refused} case(s) refused: the answer drops what the case requires")
+        return 1
+    return 0
 
 
 def cmd_claim(args) -> int:
@@ -280,6 +364,16 @@ def main(argv=None) -> int:
     chk.add_argument("--state", default=DEFAULT_STATE)
     chk.add_argument("--json", action="store_true")
     chk.set_defaults(func=cmd_check)
+
+    rc = sub.add_parser("recapture", help="take a new expectation from the current source")
+    rc.add_argument("--agent", default="", help="a command: case input on stdin, JSON or text on stdout")
+    rc.add_argument("--case", default="", help="re-capture one case")
+    rc.add_argument("--apply", action="store_true", help="write the new expectations")
+    rc.add_argument("--accept-dropped-facts", action="store_true", dest="accept_dropped_facts",
+                    help="accept a new answer that no longer carries the facts the case requires")
+    rc.add_argument("--timeout", type=int, default=120)
+    rc.add_argument("--state", default=DEFAULT_STATE)
+    rc.set_defaults(func=cmd_recapture)
 
     cl = sub.add_parser("claim", help="write the last check as claims in the shared record")
     cl.add_argument("--state", default=DEFAULT_STATE)

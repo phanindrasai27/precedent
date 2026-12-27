@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.0
+
+- The precondition is now the first thing the README says: the harness is valid while the corpus
+  is frozen, and when the corpus moves it is wrong in both directions at once. Three consequences
+  follow it: re-capture on a legitimate change, read the maintenance list, and do not read CI reds
+  on a live corpus as broken answers.
+- `precedent check` reports a second list under the results: cases whose captured passage has
+  changed since capture or is gone from the run. It is maintenance and not a verdict. It has no
+  colour, no effect on the exit code, and it appears in `--json` as a separate `moved` key so it
+  cannot be read as a check.
+- `precedent recapture`: takes a new expectation from an answer about the current source. Dry run
+  by default, `--apply` to write. The failure the case records is untouched, the old expectation
+  moves into the case's `history`, the passages are refreshed so the maintenance list can clear,
+  and it says loudly when the new answer drops a fact the case used to require, with the reason:
+  if that is not acceptable, fix the agent, not the case.
+- `precedent case.moved()` and `precedent case.recapture()`, the two functions behind those, and
+  `tests/test_recapture.py`. 119 tests.
+
 ## 0.6.0
 
 - Experiment 5, the harness's actual job: does a passing case go red when something real changes

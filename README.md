@@ -24,7 +24,27 @@ for a frozen corpus, and it cannot tell a stale case from a broken agent. `docs/
 the five experiments, the bar each was measured against, and what each check would have to do to
 be worth keeping.
 
-## Five commands
+## The precondition
+
+**It is valid while the corpus is frozen.** Every check compares an answer against the source the
+case was captured on, so when that source legitimately changes, the harness reports red on answers
+that are right about the new source, and it cannot see a rule inverted in the source at all.
+Measured on a faithful reader that answers correctly about the new source: five of six runs
+affected by a legitimate change came back red, and the one edit that inverted a rule stayed green.
+`docs/research.md` has the experiment.
+
+That is the shape of the thing rather than a bug in it, and three things follow:
+
+- **re-capture a case when its source legitimately changes.** `precedent recapture` takes the new
+  expectation from an answer about the current source, keeps the old one in the case's history,
+  and prints what the new answer drops. Read that line before you accept it.
+- **`precedent check` lists the cases built on passages that have changed since capture**, under
+  the results and separate from them. It is maintenance, not a verdict: no colour, no exit code,
+  and it claims nothing about whether an answer is right.
+- **do not wire it into CI on a corpus that moves daily** and read the reds as broken answers.
+  They are not. They are the corpus telling you the cases are out of date.
+
+## Six commands
 
 ```console
 $ precedent scan transcripts/                       # find the turns a person corrected
@@ -32,6 +52,7 @@ $ precedent add run.jsonl --expected-from clean-run.jsonl --why "answered from a
 $ precedent check --agent "my-agent --stdin"        # replay the case against the agent
 $ precedent check --recorded                        # or re-check the answers already captured
 $ precedent claim                                   # write claims.json and claim.md
+$ precedent recapture --agent "my-agent --stdin"    # take a new expectation from the current source
 ```
 
 The agent is any command. It gets the question on stdin and prints either plain text or
@@ -259,6 +280,40 @@ agent they were not captured on. `docs/second-agent.md` has the table, the reaso
 run exposed: a case records a transcript, not the folder or the agent's settings, so a run
 against a different corpus can fail for a reason that is about the setup.
 
+## When the source moves
+
+`precedent check` prints a second list under the results: cases whose captured passage is no longer
+the passage in the run, either because the text changed or because the passage is gone. It is the
+only thing in the tool that looks at the corpus rather than at the answer, it has no verdict and no
+effect on the exit code, and it is the list to read before re-capturing.
+
+```
+  built on passages that have changed since capture
+  (a maintenance list, not a check: no verdict, no colour, no exit code)
+    how-much-can-the-support-7e092b  refunds.md  the passage has changed since this case was captured
+```
+
+`precedent recapture` is the other half. It runs the agent on the case's question against the
+current source, shows the old answer and the new one side by side, and writes the new expectation
+only with `--apply`. It never decides that the new answer is right; it records that somebody ran
+the agent and accepted what came back.
+
+**It refuses by default when the new answer stops carrying the facts the case requires.** The
+case's own anchors are the only record of what it used to demand, so they are the guard, and a
+re-capture cannot quietly lower the bar it was built to hold:
+
+```
+  who-has-to-sign-off-9f4832  refused: the new answer does not carry what this case requires: 500, finance
+           re-capturing would lower the bar this case was built to hold, and the
+           case's own anchors are the only record of it. Read the answer against
+           the source; if the source moved and the answer is right, run it again
+           with --accept-dropped-facts.
+```
+
+The override exists because a source can legitimately drop a fact the old answer needed. Passing
+it prints exactly what is being given up, so accepting a weaker case is a decision somebody makes
+with the list in front of them rather than a warning they scrolled past.
+
 ## What this cannot see
 
 - It does not measure the agent. A case set is a memory of failures, not a sample of behaviour.
@@ -291,7 +346,7 @@ against a different corpus can fail for a reason that is about the setup.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 101 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 119 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
@@ -305,5 +360,5 @@ precedent/_vendor/  the shared claim record and its two unit helpers, copied ver
 research/           the experiments behind docs/research.md, run against a corpus you supply
 examples/           a notes agent, its notes, the two imports that break it, and scan fixtures
 demo/run.py         the loop, once, with its numbers
-tests/              101 tests
+tests/              119 tests
 ```
