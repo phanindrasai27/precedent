@@ -48,6 +48,17 @@ class EmitTest(unittest.TestCase):
         self.assertIn("finance", unit["evidence"])
         self.assertEqual(unit["expected_facts"], ["finance"])
 
+    def test_a_red_fact_section_says_what_the_right_answer_was(self):
+        # the README promises a red record says what would make it green, in every section
+        case = make()
+        claims, _ = build([checks.check(case, "Refunds need sign-off before the money moves. [1]")], [case])
+        facts = [c for c in claims if c.id == "expected-facts"][0]
+        unit = [u for u in facts.evidence["units"] if not u["passed"]][0]
+        self.assertEqual(unit["expected_answer"], case.expected["answer"])
+        self.assertEqual(unit["expected_facts"], ["finance"])
+        self.assertEqual(unit["case_file"], ".precedent/cases/c1.json")
+        self.assertEqual(unit["why"], "answered from a truncated copy")
+
     def test_a_green_case_supports_every_gate(self):
         case = make()
         claims, not_attempted = build(

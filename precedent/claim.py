@@ -63,7 +63,7 @@ def _unit(result) -> dict:
                        for c in result.checks]}
 
 
-def _check_units(results, check_name, unit_name, not_attempted, claim_id):
+def _check_units(results, check_name, unit_name, not_attempted, claim_id, by_id=None):
     """One unit per case whose named check actually ran; skipped cases are declared, not dropped."""
     units = []
     for r in results:
@@ -74,11 +74,20 @@ def _check_units(results, check_name, unit_name, not_attempted, claim_id):
                 "reason": (check.detail if check else "the check did not run"),
             })
             continue
-        units.append({
+        unit = {
             "id": r.case_id, "passed": check.verdict == "pass",
             "evidence": (f"{check.n} of {check.of} {check.unit}: {check.detail}"),
             "class": r.klass, "answer": r.answer,
-        })
+        }
+        case = (by_id or {}).get(r.case_id)
+        if case is not None:
+            # a red record has to say what the right answer was, in every section and not
+            # only in cases-pass
+            unit["why"] = case.why
+            unit["expected_facts"] = case.expected.get("must_contain") or []
+            unit["expected_answer"] = case.expected.get("answer") or ""
+            unit["case_file"] = f".precedent/cases/{r.case_id}.json"
+        units.append(unit)
     return units
 
 
@@ -128,7 +137,8 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
     # refusing, so it has nothing to ground and it is gated by refusals-hold instead; that
     # is scope, not a skipped check, and it is said in cannot_see rather than left out.
     claiming = [r for r in results if r.klass != "out-of-evidence"]
-    units = _check_units(claiming, "support", "sentences", not_attempted, "answer-supported")
+    units = _check_units(claiming, "support", "sentences", not_attempted,
+                         "answer-supported", by_id)
     if units:
         claims.append(gate(
             "answer-supported", "the answers the agent produced for the case set",
@@ -147,7 +157,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
                               "reason": "no answer in the set carried a citation to check"})
 
     # 3. do the answers still contain the facts that make them right
-    units = _check_units(claiming, "fact", "facts", not_attempted, "expected-facts")
+    units = _check_units(claiming, "fact", "facts", not_attempted, "expected-facts", by_id)
     if units:
         claims.append(gate(
             "expected-facts", "the facts that make each answer right",
@@ -166,7 +176,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
 
     # 4. does it still refuse what the passages do not answer
     out_cases = [r for r in results if r.klass == "out-of-evidence"]
-    units = _check_units(out_cases, "refusal", "cases", not_attempted, "refusals-hold")
+    units = _check_units(out_cases, "refusal", "cases", not_attempted, "refusals-hold", by_id)
     if units:
         claims.append(gate(
             "refusals-hold", "questions the passages do not answer",

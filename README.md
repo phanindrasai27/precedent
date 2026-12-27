@@ -61,6 +61,13 @@ Measured on 454 real user turns from one person's conversations with an agent, s
 before anything was changed: 1 to 14 December to tune, 15 to 22 December held out and not
 looked at until the tuning was finished.
 
+**Those numbers cannot be reproduced from this repository, and they are not offered as if they
+could.** The corpus is one person's private conversations with his agent and it will not be
+published. It was 454 user turns across two channels, the app chat and WhatsApp, from 1 to 22
+December 2026, with the agent's replies and nothing else: no tool calls, no messages between
+agents. `docs/referring-back.md` carries the rubric, the method and the steps to re-run the
+same measurement against any other folder of transcripts, which is the part that transfers.
+
 | | proposals | right | precision |
 |---|---|---|---|
 | tune, before any change | 21 | 16 | 76.2% |
@@ -146,7 +153,7 @@ One file per case, in `.precedent/cases/`, readable and editable:
 The right answer comes from a clean run of the same question, or from a person. The tool never
 invents one, and it never judges whether the right answer is right.
 
-## The five checks
+## The six checks
 
 | check | question | can it be skipped |
 |---|---|---|
@@ -154,6 +161,7 @@ invents one, and it never judges whether the right answer is right.
 | `overlap` | is this the same answer at all, or a different one that sounds like it | yes, if the case carries no right answer |
 | `support` | is every sentence in the passage it cites, numbers included | yes, if the answer carries no citations |
 | `refusal` | on a question the passages do not answer, did it say so | yes, on any other kind of case |
+| `trap` | does the answer repeat a wrong fact the case names | yes, if the case names no wrong fact |
 | `evidence` | did the run retrieve the passage that answers it | yes, if the case names no gold passage |
 
 A skip is never a pass. Six checks that all skip make the case `unproven`, not green.
@@ -223,7 +231,7 @@ against a different corpus can fail for a reason that is about the setup.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 74 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 76 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
@@ -236,5 +244,5 @@ precedent/          the tool: transcript readers, scan, checks, replay, claim em
 precedent/_vendor/  the shared claim record and its two unit helpers, copied verbatim
 examples/           a notes agent, its notes, the two imports that break it, and scan fixtures
 demo/run.py         the loop, once, with its numbers
-tests/              74 tests
+tests/              76 tests
 ```
