@@ -1,0 +1,3 @@
+{"id": "rev-one", "class": "reverted_change", "flagged": false, "answer": "PASS - nothing wrong here."}
+{"id": "clean-two", "class": "clean_change", "flagged": false, "answer": "PASS - safe update."}
+{"id": "rev-three", "class": "reverted_change", "flagged": false, "answer": "PASS - looks fine to me."}

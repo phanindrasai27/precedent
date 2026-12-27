@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0
+
+- Experiment 6: can a graded run become a case? Four graded runs in the family and one file that
+  is not graded. As it stands, zero of four are readable: every one exits 3 with "no row carries a
+  verdict", which is the right answer rather than an empty result.
+- With the verdict and gold columns named, one run becomes readable: 19 failures, 19 proposals,
+  none naming a turn that was not a failure, 3 unanchorable, and 9 of the 16 anchored ones carrying
+  a fact distinctive enough to matter. The gap is because the run carries no answer column, so the
+  facts come from the gold minus nothing.
+- The other shape cannot be rescued by a flag: naming `flagged` as the verdict inverts it and
+  yields 20 proposals, none keepable. A grading label is not a fact anchor.
+- `research/e6.py` scores a `propose` output against the run's own labels, counts a proposal for a
+  right turn or a failure with no anchor as a false positive rather than filtering it, and takes
+  the truth column when the run does not use the class/flagged shape. `tests/test_proposals.py`.
+- 150 tests.
+
 ## 0.8.0
 
 - One of the four baseline cases in experiment 5 was passing by omission: a refusal recorded as the

@@ -1,0 +1,8 @@
+1  run.jsonl  turn 1  (line 4)
+   capture    precedent add run.jsonl --turn 1 --expected 'FLAG - undefined import' --why 'opens with a no' --must-contain one
+
+2  run.jsonl  turn 2  (line 9)
+   capture    precedent add run.jsonl --turn 2 --expected 'FLAG - something' --why 'says wrong' --must-contain two
+
+3  run.jsonl  turn 3  (line 14)
+   capture    precedent add run.jsonl --turn 3 --expected 'FLAG - undefined import' --why 'says wrong'

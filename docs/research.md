@@ -26,7 +26,11 @@ that changes under it, it is wrong in both directions at once. Given a faithful 
 answers correctly about the new source, five of six affected runs came back red, every one of
 them meaning "this case is out of date" rather than "this agent is broken"; and the one change
 that actually inverted a rule stayed green, because a source can be edited in a way that keeps
-every string. **The harness is correct only while the corpus is frozen.** That, and the
+every string. A sixth measured the other way in, from a run that already graded itself. On this family's own
+graded runs the tool never gets as far as proposing: four tried, none carries a verdict column it
+reads, and every one gets a refusal. With the column named, one run yields 19 proposals, none
+naming a turn that was not a failure, and 9 carrying an anchor a wrong answer would not contain by
+accident. **The harness is correct only while the corpus is frozen.** That, and the
 inability to tell a stale case from a broken agent, is the failure mode that gets a harness
 switched off. The conclusion is that this class of tool is a regression harness and
 not a correctness oracle, and that the difference is worth stating in the tool rather than
@@ -370,7 +374,68 @@ because these answers carry no numbers and their sentences are quoted verbatim. 
 failed as a correctness gate is the check that does the harness's job, which is the whole reason
 the claim was renamed rather than deleted.
 
-## 6. What survives
+## 6. Can a graded run become a case?
+
+Everything above measures a case the tool was given. A graded run is the other way in: an eval
+harness has already marked each item met or not met, and that label is cheaper than a person's
+correction because the harness wrote it per item, at the moment it graded. `precedent propose`
+reads such a run and prints a capture command for each item it thinks is worth keeping.
+
+The question is whether those proposals are ones a person should capture. Four graded runs were
+found in this family, and one more file that is not a graded run at all.
+
+| run | rows | failures by its own label | verdict column | as-is |
+|---|---|---|---|---|
+| `undone/results/blind-run-1.verdicts.jsonl` | 60 | 30 | `flagged` against `class` | exit 3 |
+| `undone/results/blind-verdicts-run1.jsonl` | 60 | 30 | `flagged` against `class` | exit 3 |
+| `undone/results/blind-verdicts.jsonl` | 126 | 65 | `flagged` against `class` | exit 3 |
+| `vault-bookmarks/.../falsifier-anchor-per-item.json` | 30 | 19 | `exact` | exit 3 |
+| `vault-bookmarks/.../falsifier-elliptical-per-item.json` | 40 | - | none | not a graded run |
+
+**As it stands, zero of four.** Every one exits 3 and says "nothing to propose from: no row
+carries a verdict", which is the right answer: none of those columns is a verdict the tool reads,
+and guessing that `exact` means met would be the tool inventing a fact about somebody's harness.
+The funnel's failure is here, one step before proposals can be wrong: on this family's own graded
+runs, the tool never gets as far as proposing.
+
+**With the column named**, `--verdict-field exact --gold-field gold_phrase`, the retrieval run
+becomes readable and the numbers are real.
+
+**Of 19 proposals, 9 carried an anchor a wrong answer would not contain by accident.** That is
+the number to take away: 47%. The looser rule, an anchor of any kind, gives 16 of 19 and 84%, and
+a reader who stops at 84% will over-trust this.
+
+| | count |
+|---|---|
+| items | 30 |
+| failures by the run's own label | 19 |
+| proposals | 19 |
+| proposals naming a turn that was not a failure | 0 |
+| proposals with no fact anchor | 3 |
+| proposals with an anchor | 16 |
+| of those, an anchor that is a number, a name, or a word of eight letters or more | 9 |
+
+The gap between 16 and 9 is the finding, and it has a cause: **the run carries no answer column.**
+Facts are derived from the gold minus the wrong answer, and with no wrong answer the subtraction
+does nothing, so what comes back is the gold's own words. `project`, `navigation` and `philosophy`
+are not anchors, they are vocabulary, and a case checked by them passes almost anything. A graded
+run that keeps its grades and drops the answers it graded produces proposals that are anchorable
+in form and weak in substance.
+
+**And the undone shape cannot be rescued by a flag.** There the run's decision and the run's truth
+are two different columns: `flagged` is what the agent said, `class` is what was true, so met means
+the two agree. Naming `flagged` as the verdict does not fix it, it inverts it: `flagged: false`
+reads as a failure, so the tool proposes the clean items. Measured, that is 20 proposals and none
+keepable, 11 naming turns that were not failures and 9 with no anchor. A flag is a person saying
+which column is the verdict; it is not a licence to name a column that is not one.
+
+The derived rule would not help either, and this is the sentence to publish: **a grading label is
+not a fact anchor.** Those rows carry a decision, a class, an answer and a reason, and no gold, so
+even a correct derivation of met from the two columns leaves every proposal unanchorable. The
+expected number for that shape, stated before anybody builds it, is zero keepable proposals, and
+the nearest available proxy, naming `flagged` directly, gave exactly zero out of twenty.
+
+## 7. What survives
 
 | check | verdict |
 |---|---|
@@ -396,7 +461,7 @@ its name implies, and the narrowing is always the same one:
 What survives without qualification is exactly what compares an exact string to an exact
 source: a number, an id. That is a regression harness, and it is worth having.
 
-## 7. What would falsify this
+## 8. What would falsify this
 
 The claim is not "keyless checks are impossible". It is narrower, and these would break it:
 
@@ -421,7 +486,7 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
    answer was wrong, the label is not stable enough to score anything, and the corpus has to be
    built differently: failures named by whoever noticed them, with the wrong value written down.
 
-## 8. What the field should conclude
+## 9. What the field should conclude
 
 1. **A tool that replays captured failures is a regression harness.** Say so in the first
    paragraph. The failure mode of not saying so is specific: users read "checks" as "correctness"
@@ -442,7 +507,7 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
    experiment 2 used. Nobody publishes this corpus, and until someone does, claims about
    keyless checkers rest on the author's own answers.
 
-## 9. Limits
+## 10. Limits
 
 - C1 is one person's private traffic, read by the author of the checks. The rubric is printed;
   applying it again by someone else is the cheapest check on the check.
@@ -451,6 +516,8 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
   builds are not identical and the difference is not reconciled here.
 - C2 is twenty questions from one site and one subject. The selection rules are written down and
   the script takes any quadruples file; it has not been run on another site.
+- E6 rests on one readable graded run out of four. The other three are a different shape, and
+  the statement about that shape is a derivation that was deliberately not built.
 - E5 is four cases over one small corpus and six regressions. Its per-kind counts are one and
   two, which is enough to see which kinds are visible and not enough to quote as a rate.
 - C3 is five article pairs and C4 is sixty answers. The rates are reported with their counts
@@ -460,7 +527,7 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
 - `trap` and `evidence` were not measured at all. Nothing here says they are weak; it says they
   are unproven, which is a different and more honest thing than a green.
 
-## 10. Reproduction
+## 11. Reproduction
 
 ```console
 $ python3 research/e1.py path/to/transcripts              # availability, teeth, verdicts
@@ -469,6 +536,7 @@ $ python3 research/e2.py quadruples.jsonl --detail        # answers written by o
 $ python3 research/e3.py articles.jsonl                   # the two halves of support
 $ python3 research/e4.py answers.jsonl --refusals labelled.jsonl
 $ python3 research/e5.py --detail                          # regressions under a passing case
+$ python3 research/e6.py --run graded.jsonl --proposals propose-output.txt --truth-field exact
 ```
 
 C2's twenty question ids and links are in `research/e2-sources.txt`; the answers are not copied
