@@ -31,6 +31,11 @@ case:
 		--expected-from examples/runs/clean.jsonl \
 		--why "answered from a truncated copy of the refunds note" \
 		--gold refunds.md --state $(STATE)
+	$(PY) -m precedent.cli add examples/runs/approve-stale.jsonl \
+		--expected-from examples/runs/approve-clean.jsonl \
+		--class near-miss --must-not-contain 250 \
+		--why "answered from the superseded 2024 policy note; the current note delegates up to 500" \
+		--gold refunds.md --state $(STATE)
 	$(PY) -m precedent.cli add examples/runs/refusal.jsonl \
 		--expected "I cannot find anything in these notes that answers that." \
 		--class out-of-evidence --must-not-contain "25 days" \

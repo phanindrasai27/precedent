@@ -180,8 +180,8 @@ def read(claims, not_attempted=None) -> dict:
         "unproven": incomplete,
         "not_attempted": skipped,
         "why_incomplete": ([] if state != "incomplete" else
-                           ([f"no claim was measured here" if not measured else []]
-                            + [f"{i} is unproven" for i in incomplete]
-                            + [f"{s} was not attempted" for s in skipped])),
+                           ([f"no claim was measured here"] if not measured else [])
+                           + [f"{i} is unproven" for i in incomplete]
+                           + [f"{s} was not attempted" for s in skipped]),
         "cannot_see": sorted({s for c in claims for s in c.cannot_see}),
     }

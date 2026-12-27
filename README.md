@@ -84,35 +84,49 @@ a signal that is not there.
 
 ## The demo, with its numbers
 
-`python3 demo/run.py` runs the whole loop on a failure that is real and small enough to read.
-A notes agent answers a question correctly, a near-duplicate import lands, and the same
-question now comes back from a truncated copy of the note: one real sentence, cited, missing
-the one fact that made it right.
+`python3 demo/run.py` runs the whole loop on three failures that are real and small enough to
+read. A notes agent answers correctly, two imports land, and two of the answers come back
+wrong in the two ways that are hardest to notice.
 
 ```
                        check   claim
-before the fix         exit 1  exit 1   1 of 2 cases pass, 0 of 2 named facts
-after the fix          exit 0  exit 3   2 of 2 cases pass, 2 of 2 named facts
+before the fix         exit 1  exit 1   1 of 3 cases pass, 0 of 2 named facts
+after the fix          exit 0  exit 0   3 of 3 cases pass, 2 of 2 named facts
 ```
 
-The claim still exits 3 after the fix. That is not a failure: the set is incomplete, because
-it covers two of the three kinds of case this tool defines, and a set does not get to call
-itself complete while a kind is missing. The missing kind is a named, unproven claim rather
-than a green line.
+The two failures:
 
-The second case is a control. It is a question the notes do not answer, where refusing is the
-right answer. It passes before the fix and after it, and that is the point: the fix was dedupe,
-and a dedupe that collapsed too much could make the agent answer from the closest note instead
-of refusing. The control is what would have caught that, and the set says it covers 2 of the 3
-kinds of case it knows rather than pretending the third is covered.
+- **a near-duplicate import.** Twelve truncated copies of the refunds note land next to it.
+  The short copies win on length normalisation, so the agent quotes one: a real sentence, from
+  a real note, cited, missing the 500 finance rule. The `fact` check catches it and `support`
+  passes, because the sentence really is in the passage it cites. That is the difference
+  between "supported by its evidence" and "right", and why they are separate checks.
+- **a stale note.** A superseded 2024 policy note is still in the folder, saying 250 where the
+  current note says 500. The agent answers with the old threshold. This is the near-miss: a
+  plausible wrong fact that was already in the corpus, caught by the trap.
+
+The third case is a control: a question the notes do not answer, where refusing is right. It
+passes before the fix and after it. A fix like dedupe can make an agent over-eager, and the
+control is what would catch it answering from the closest note instead of refusing.
 
 The fix is one flag in the demo agent (collapse near-identical notes on ingest). The case
-does not change, which is the point: the failure was captured once, and the same file is what
-says whether it is still there.
+files do not change, which is the point: a failure is captured once, and the same file says
+whether it is still there.
 
-What caught it is the fact check, not the grounding check. The sentence really is in the
-passage it cites, so `support` passes. That is the difference between "supported by its
-evidence" and "right", and it is why the two are separate checks.
+### The trap, and what it catches that nothing else does
+
+A near-miss case is only worth having if its trap can fire. The demo proves it on a line
+written for the purpose, the kind a generating agent produces by mixing two notes:
+
+```
+Anything under 500 can be approved by the support lead, and the 2024 policy said 250.
+
+with the trap      fail    fact pass, overlap pass, trap fail: repeated the wrong fact '250'
+without the trap   pass    every check that ran passed
+```
+
+The fact check is satisfied by that line. Only the trap catches it. That is the check earning
+its place, and the demo prints both runs so the difference is not a claim.
 
 ## What a case is
 
@@ -210,7 +224,7 @@ Python 3.10 or newer. Nothing else.
 ```
 precedent/          the tool: transcript readers, scan, checks, replay, claim emitter
 precedent/_vendor/  the shared claim record and its two unit helpers, copied verbatim
-examples/           a notes agent, its notes, and the import that breaks it
+examples/           a notes agent, its notes, the two imports that break it, and scan fixtures
 demo/run.py         the loop, once, with its numbers
 tests/              74 tests
 ```

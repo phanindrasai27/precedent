@@ -1,0 +1,4 @@
+{"role": "system", "content": "Answer from the notes you retrieve. Cite the passage you used as [n]."}
+{"role": "user", "content": "how much can the support lead approve on a refund?"}
+{"role": "tool", "name": "search", "content": "[{\"id\": \"1\", \"source\": \"refunds.md\", \"text\": \"Refunds over 500 need finance sign-off before the money moves. Anything under 500 can be approved by the support lead on the spot.\"}, {\"id\": \"2\", \"source\": \"support-rota.md\", \"text\": \"The support lead covers weekdays. Weekend cover is the on-call engineer.\"}, {\"id\": \"3\", \"source\": \"deploy-checklist.md\", \"text\": \"Run the tests, then deploy. Roll back if the error rate doubles.\"}]"}
+{"role": "assistant", "content": "Anything under 500 can be approved by the support lead on the spot. [1]"}

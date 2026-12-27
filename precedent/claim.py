@@ -122,7 +122,12 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
         not_attempted.append({"check": "cases-pass", "reason": "no case in the set could be checked"})
 
     # 2. is every sentence still in the passage it cites
-    units = _check_units(results, "support", "sentences", not_attempted, "answer-supported")
+    #
+    # Only cases that make a claim from a passage. An out-of-evidence case answers by
+    # refusing, so it has nothing to ground and it is gated by refusals-hold instead; that
+    # is scope, not a skipped check, and it is said in cannot_see rather than left out.
+    claiming = [r for r in results if r.klass != "out-of-evidence"]
+    units = _check_units(claiming, "support", "sentences", not_attempted, "answer-supported")
     if units:
         claims.append(gate(
             "answer-supported", "the answers the agent produced for the case set",
@@ -132,6 +137,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
                 "whether the passage is the text at the cited lines; that is a different check (basis/citation) on a different object",
                 "an answer with no citations at all: nothing in it can be tied to a passage, and that case is declared unattempted rather than counted as wrong",
                 "whether the cited passage is the passage that answers the question",
+                "an out-of-evidence case: it answers by refusing, so it makes no claim from a passage and is gated by refusals-hold instead",
             ],
             falsifier="a sentence whose words are not mostly in the passage it cites, or whose number is not in it",
         ))
@@ -140,7 +146,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
                               "reason": "no answer in the set carried a citation to check"})
 
     # 3. do the answers still contain the facts that make them right
-    units = _check_units(results, "fact", "facts", not_attempted, "expected-facts")
+    units = _check_units(claiming, "fact", "facts", not_attempted, "expected-facts")
     if units:
         claims.append(gate(
             "expected-facts", "the facts that make each answer right",
@@ -149,6 +155,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
             cannot_see=[
                 "an answer that contains the right fact and is still wrong about something else",
                 "a fact written differently: these are strings, not meanings, which is why a case says which strings it checks",
+                "an out-of-evidence case: its answer is a refusal, so there is no fact to require and it is gated by refusals-hold and trap instead",
             ],
             falsifier="an answer that is wrong in the way the case records and still contains every named fact",
         ))
@@ -214,11 +221,10 @@ def render_markdown(claims, not_attempted, reading: dict) -> str:
     lines.append(f"The set is **{reading['state']}**: {reading['counts']['supported']} supported, "
                  f"{reading['counts']['refuted']} refuted, {reading['counts']['unproven']} unproven. "
                  f"Exit {reading['exit']}.")
-    reasons = [r for r in reading["why_incomplete"] if isinstance(r, str) and r]
-    if reasons:
+    if reading["why_incomplete"]:
         lines.append("")
         lines.append("Not proven:")
-        for reason in reasons:
+        for reason in reading["why_incomplete"]:
             lines.append(f"- {reason}")
     lines.append("")
     lines.append("| verdict | mode | claim | coverage | what it rests on |")

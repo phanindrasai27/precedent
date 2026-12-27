@@ -86,6 +86,17 @@ class EmitTest(unittest.TestCase):
         self.assertEqual(reading["exit"], 3)
         self.assertFalse(reading["holds"])
 
+    def test_the_reason_the_set_is_incomplete_is_a_sentence_that_joins(self):
+        # the record built this list with a conditional element, so a set with something
+        # measured carried an empty list where a string belonged and any join raised
+        cases = [make("c1"), refusal_case()]
+        good = checks.check(cases[0], "Refunds over 500 need finance sign-off. [1]", ["refunds.md"])
+        claims, not_attempted = build([good, checks.check(cases[1], cases[1].observed)], cases)
+        reasons = read(claims, not_attempted)["why_incomplete"]
+        self.assertTrue(reasons)
+        self.assertTrue(all(isinstance(r, str) and r for r in reasons))
+        self.assertIn("case-classes", "; ".join(reasons))
+
     def test_a_refutation_outranks_incompleteness(self):
         case = make()
         claims, not_attempted = build([checks.check(case, "Refunds need sign-off. [1]")], [case])

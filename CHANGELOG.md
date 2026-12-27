@@ -10,6 +10,14 @@
 - A check that cannot run is written to the set's `not_attempted` with a reason rather than
   dropped: `refusals-hold` with no out-of-evidence case, and any check a case could not run.
 - `precedent claim` prints the set state and the reason it is incomplete.
+- The demo captures a near-miss case: a superseded policy note that makes the agent answer with
+  a stale threshold. Its trap is proven to fire on a line that satisfies the fact check and is
+  caught by nothing else, with both runs printed.
+- `answer-supported` and `expected-facts` are gated over the cases that make a claim from a
+  passage; an out-of-evidence case answers by refusing, so it is gated by `refusals-hold`
+  instead. That is scope, and it is stated in `cannot_see` rather than left as a gap.
+- Takes the corrected `basis/2` record, where the reason a set is incomplete is a list of
+  strings that joins.
 
 ## 0.2.0
 

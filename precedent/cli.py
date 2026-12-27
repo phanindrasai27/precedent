@@ -153,9 +153,8 @@ def cmd_claim(args) -> int:
             print(f"  {c.verdict:<9} {c.mode:<6} {c.id:<20} {cov:<22} {c.claim}")
         for item in not_attempted:
             print(f"  {'skipped':<9} {'-':<6} {item['check']:<20} {'-':<22} {item['reason']}")
-        reasons = [r for r in reading["why_incomplete"] if isinstance(r, str) and r]
-        if reasons:
-            print("  not proven: " + "; ".join(reasons))
+        if reading["why_incomplete"]:
+            print("  not proven: " + "; ".join(reading["why_incomplete"]))
         print(f"  written  {written['json']}")
         print(f"  written  {written['markdown']}")
     return reading["exit"]

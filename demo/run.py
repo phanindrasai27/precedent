@@ -1,32 +1,46 @@
 #!/usr/bin/env python3
-"""The whole loop, once, on a failure that is real and small enough to read.
+"""The whole loop, once, on three failures that are real and small enough to read.
 
-1. A notes agent answers a question correctly.
-2. A near-duplicate import lands. The agent answers the same question from a truncated
-   copy: fluent, cited, and missing the one fact that makes it right.
-3. That turn is captured from its transcript as a case.
-4. The case is replayed against the agent. It stays red.
-5. The agent is given the fix (collapse near-identical notes on ingest). The case goes green.
-6. The claim is written, including what the set cannot see.
+1. A notes agent answers correctly.
+2. Two imports land. A near-duplicate one leaves twelve truncated copies of the refunds note,
+   and the agent answers from one of them. A stale one leaves a superseded 2024 policy note,
+   and the agent answers a question from it with the old threshold.
+3. Each failing turn is captured from its own transcript as a case. A third case is a
+   control: a question nothing in the notes answers, where refusing is right.
+4. The cases are replayed against the agent. Two stay red, the control stays green.
+5. The agent is given the fix (collapse near-identical notes on ingest). All three go green.
+6. The trap in the near-miss case is shown doing work no other check does.
+7. The claim is written, including what the set cannot see.
 
-Every number printed here comes from a command that ran. Nothing is mocked, and the two
-transcripts in step 1 and 2 are the agent's own output.
+Every number printed here comes from a command that ran.
 
     python3 demo/run.py
 """
 from __future__ import annotations
 
+import copy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from precedent import case as case_mod, checks  # noqa: E402
+
 OUT = ROOT / "demo" / "out"
 STATE = OUT / "state"
-QUESTION = "who has to sign off on a refund before the money moves?"
+REFUND = "who has to sign off on a refund before the money moves?"
+APPROVE = "how much can the support lead approve on a refund?"
 UNANSWERABLE = "how many days of parental leave do we get?"
 REFUSAL = "I cannot find anything in these notes that answers that."
+
+# Not a captured run: one line a generating agent would plausibly write, mixing the current
+# note with the superseded one. It exists to show what the trap catches that the fact check
+# does not, and it is labelled as written rather than captured wherever it is printed.
+MIXED = ("Anything under 500 can be approved by the support lead, and the 2024 policy "
+         "said 250.")
 
 
 def run(args, stdin=None) -> tuple:
@@ -50,32 +64,45 @@ def main() -> int:
         log.append(f"[exit {code}]")
         log.append("")
 
-    # 1. the clean run, and the run after the import
-    code, text = run(["examples/notes_agent.py", "--notes", "examples/notes",
-                      "--question", QUESTION, "--trace", str(runs / "clean.jsonl")])
-    say("notes_agent --notes examples/notes", code, text)
-    code, text = run(["examples/notes_agent.py", "--notes", "examples/imported",
-                      "--question", QUESTION, "--trace", str(runs / "import.jsonl")])
-    say("notes_agent --notes examples/imported   # the import landed", code, text)
+    # 1. the clean runs
+    for notes, question, trace in (
+        ("examples/notes", REFUND, "refund-clean.jsonl"),
+        ("examples/notes", APPROVE, "approve-clean.jsonl"),
+    ):
+        code, text = run(["examples/notes_agent.py", "--notes", notes,
+                          "--question", question, "--trace", str(runs / trace)])
+        say(f"notes_agent --notes {notes}   # {question}", code, text)
 
-    # 1b. the control: a question the notes do not answer, where refusing is the right answer
+    # 2. the two imports
+    code, text = run(["examples/notes_agent.py", "--notes", "examples/imported",
+                      "--question", REFUND, "--trace", str(runs / "refund-import.jsonl")])
+    say("notes_agent --notes examples/imported   # twelve truncated copies landed", code, text)
+    code, text = run(["examples/notes_agent.py", "--notes", "examples/stale",
+                      "--question", APPROVE, "--trace", str(runs / "approve-stale.jsonl")])
+    say("notes_agent --notes examples/stale   # a superseded 2024 policy note is in there", code, text)
+
+    # 2b. the control
     code, text = run(["examples/notes_agent.py", "--notes", "examples/imported",
                       "--question", UNANSWERABLE, "--trace", str(runs / "refusal.jsonl")])
-    say("notes_agent --notes examples/imported   # a question nothing in the notes answers", code, text)
+    say("notes_agent --notes examples/imported   # a question nothing answers", code, text)
 
-    # 2. capture the failing turn
-    code, text = run(["-m", "precedent.cli", "add", str(runs / "import.jsonl"),
-                      "--expected-from", str(runs / "clean.jsonl"),
+    # 3. capture three cases
+    code, text = run(["-m", "precedent.cli", "add", str(runs / "refund-import.jsonl"),
+                      "--expected-from", str(runs / "refund-clean.jsonl"),
                       "--why", "answered from a truncated copy of the refunds note; the "
                                "sign-off rule is in the note it never read",
                       "--gold", "refunds.md", "--state", str(STATE)])
-    say("precedent add runs/import.jsonl --expected-from runs/clean.jsonl", code, text)
-    if code:
-        print("\n".join(log))
-        return code
+    say("precedent add runs/refund-import.jsonl", code, text)
 
-    # 2b. capture the control. Its job is to stay green: a fix like dedupe can make an agent
-    # over-eager, and an over-eager agent answers this one.
+    code, text = run(["-m", "precedent.cli", "add", str(runs / "approve-stale.jsonl"),
+                      "--expected-from", str(runs / "approve-clean.jsonl"),
+                      "--class", "near-miss", "--must-not-contain", "250",
+                      "--why", "answered from the superseded 2024 policy note; the current "
+                               "note delegates up to 500",
+                      "--gold", "refunds.md", "--state", str(STATE)])
+    say("precedent add runs/approve-stale.jsonl --class near-miss --must-not-contain 250",
+        code, text)
+
     code, text = run(["-m", "precedent.cli", "add", str(runs / "refusal.jsonl"),
                       "--expected", REFUSAL, "--class", "out-of-evidence",
                       "--must-not-contain", "25 days",
@@ -87,52 +114,83 @@ def main() -> int:
         print("\n".join(log))
         return code
 
-    # 3. replay both cases against the agent, which still fails the first
+    # 4. replay them against the agent, which still fails two
     broken = f"{sys.executable} examples/notes_agent.py --notes examples/imported --json"
+    stale = f"{sys.executable} examples/notes_agent.py --notes examples/stale --json"
     code, text = run(["-m", "precedent.cli", "check", "--agent", broken, "--state", str(STATE)])
-    say(f"precedent check --agent '<broken agent>'", code, text)
+    say("precedent check --agent '<agent before the fix>'", code, text)
     red = code
-
+    code, text = run(["-m", "precedent.cli", "check", "--agent", stale, "--state", str(STATE)])
+    say("precedent check --agent '<same agent, against the stale corpus>'", code, text)
+    red_stale = code
     code, text = run(["-m", "precedent.cli", "claim", "--state", str(STATE)])
     say("precedent claim", code, text)
     red_claim = code
 
-    # 4. the fix, and the same case against the fixed agent
+    # 5. the fix, and the same cases against the fixed agent
     fixed = (f"{sys.executable} examples/notes_agent.py --notes examples/imported "
              f"--dedupe --json")
+    fixed_stale = (f"{sys.executable} examples/notes_agent.py --notes examples/stale "
+                   f"--dedupe --json")
     code, text = run(["-m", "precedent.cli", "check", "--agent", fixed, "--state", str(STATE)])
-    say("precedent check --agent '<fixed agent>'", code, text)
+    say("precedent check --agent '<agent after the fix>'", code, text)
     green = code
-
+    code, text = run(["-m", "precedent.cli", "check", "--agent", fixed_stale, "--state", str(STATE)])
+    say("precedent check --agent '<fixed agent, against the stale corpus>'", code, text)
+    green_stale = code
     code, text = run(["-m", "precedent.cli", "claim", "--state", str(STATE)])
     say("precedent claim", code, text)
     green_claim = code
 
-    log.append("Two cases, not one. The second is a control: a question the notes do not answer,")
-    log.append("where the right answer is a refusal. It passes before the fix and after it, which")
-    log.append("is the point of a control. If dedupe had made the agent over-eager and it started")
-    log.append("answering from the closest note, that case would have gone red.")
+    # 6. the trap, shown doing work no other check does
+    near_miss = [c for c in case_mod.load_all(STATE) if c.klass == "near-miss"][0]
+    with_trap = checks.check(near_miss, MIXED)
+    without = copy.deepcopy(near_miss)
+    without.expected["must_not_contain"] = []
+    without_trap = checks.check(without, MIXED)
+    log.append("THE TRAP, AND WHAT IT CATCHES THAT NOTHING ELSE DOES")
     log.append("")
-    log.append("What happened to the first: the import wrote twelve truncated copies of the refunds note.")
-    log.append("The short copies win on length normalisation, so the agent quoted one of them:")
-    log.append("a real sentence, from a real note, cited, and missing the 500 finance rule.")
-    log.append("The fact check is what caught it; the grounding check passed, because the")
-    log.append("sentence really is in the passage it cites. That is the difference between")
-    log.append("'supported by its evidence' and 'right'.")
+    log.append("One line, written here rather than captured, of the kind a generating agent")
+    log.append("produces by mixing two notes:")
+    log.append(f"  {MIXED}")
     log.append("")
-    log.append(f"check   before the fix: exit {red}    after: exit {green}")
+    log.append(f"with the trap      {with_trap.verdict}")
+    for c in with_trap.checks:
+        log.append(f"  {c.name:<8} {c.verdict:<5} {c.detail}")
+    log.append(f"without the trap   {without_trap.verdict}   <- the fact check is satisfied; only the trap catches it")
+    for c in without_trap.checks:
+        log.append(f"  {c.name:<8} {c.verdict:<5} {c.detail}")
+    log.append("")
+
+    log.append("Three cases, not one. The third is a control: a question the notes do not")
+    log.append("answer, where the right answer is a refusal. It passes before the fix and")
+    log.append("after it, which is the point of a control.")
+    log.append("")
+    log.append("What happened to the first: the import wrote twelve truncated copies of the")
+    log.append("refunds note. The short copies win on length normalisation, so the agent")
+    log.append("quoted one of them: a real sentence, from a real note, cited, and missing the")
+    log.append("500 finance rule. The fact check caught it; the grounding check passed,")
+    log.append("because the sentence really is in the passage it cites.")
+    log.append("")
+    log.append("What happened to the second: a superseded 2024 policy note was still in the")
+    log.append("folder, saying 250 where the current note says 500. The agent answered with")
+    log.append("the old threshold. That is the near-miss: a plausible wrong fact that was")
+    log.append("already in the corpus.")
+    log.append("")
+    log.append(f"check   before the fix: exit {red} (import) and {red_stale} (stale)"
+               f"    after: {green} and {green_stale}")
     log.append(f"claim   before the fix: exit {red_claim}    after: exit {green_claim}")
-    log.append("")
-    log.append("The claim still exits 3 after the fix, and that is not a failure: it means the")
-    log.append("set is incomplete. Every gate passes, and the coverage claim says 2 of the 3")
-    log.append("kinds of case this tool defines, so the set does not get to call itself")
-    log.append("complete. The missing kind is a named, unproven claim rather than a green line.")
-    log.append(f"claim: {OUT / 'state' / 'claim' / 'claim.md'}")
+    if green_claim == 0:
+        log.append("")
+        log.append("The claim holds after the fix: every gate passes and the set covers all")
+        log.append("three kinds of case, so there is no gap left for it to declare.")
+    log.append(f"claim: {STATE / 'claim' / 'claim.md'}")
 
     transcript = "\n".join(log) + "\n"
     (OUT / "transcript.txt").write_text(transcript, encoding="utf-8")
     print(transcript)
-    return 0 if (red == 1 and green == 0 and red_claim == 1 and green_claim == 3) else 1
+    return 0 if (red == 1 and red_stale == 1 and green == 0 and green_stale == 0
+                 and red_claim == 1 and green_claim == 0) else 1
 
 
 if __name__ == "__main__":
