@@ -17,9 +17,12 @@ regression is.
 
 Measured on that job, on four passing cases: it catches a deleted passage on both cases that
 depend on it, raises no false alarm on the cases that do not, and is blind to a rule inverted in
-the source, because every string of the rule is still there. It also cannot tell a broken agent
-from a case that has gone stale. `docs/research.md` has the five experiments, the bar each was
-measured against, and what each check would have to do to be worth keeping.
+the source, because every string of the rule is still there. On a corpus that changes under it,
+it is wrong in both directions at once: a faithful reader that answers correctly about the new
+source turns five of six affected runs red, and the inverted rule stays green. It is a harness
+for a frozen corpus, and it cannot tell a stale case from a broken agent. `docs/research.md` has
+the five experiments, the bar each was measured against, and what each check would have to do to
+be worth keeping.
 
 ## Five commands
 

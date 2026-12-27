@@ -2,20 +2,32 @@
 
 The harness's job is not to judge a new answer. It is to notice that an answer which used to
 rest on the source no longer does. This measures that job, one kind of regression at a time,
-because one number would hide the whole point: which regressions it is blind to.
+because one number would hide the point: which regressions it is blind to.
 
 Method. Cases are captured from a clean run of the notes agent and must be green on it, or they
 are not cases. Then the corpus is edited, the agent is run again on the same questions, and each
 case is checked against the new run. The agent is extractive, so every change in its answer comes
-from the corpus change and nothing else.
+from the corpus edit and nothing else.
 
-Each kind is declared in advance as either a regression a keyless check can see, or one it
-cannot, and the prediction is written next to it before the run. A kind that turns every case red
-and a kind that turns none red are both suspicious, and the controls are what tell them apart.
+Two folders are used, and the difference between them is the second experiment:
+
+  imported   the demo folder: the real notes plus twelve stale truncated copies of one of them
+  notes      the same notes with no stale copies, so the answer tracks the source faithfully
+
+The first says whether the harness notices a regression. The second says what it does when the
+source legitimately changes and the agent answers correctly about the new source, which is the
+false-alarm question a corpus that changes under the tool will ask.
+
+Each kind is declared in advance as a regression a keyless check can see, one it cannot, or one
+that changes nothing. A kind that turns every case red and a kind that turns none red are both
+suspicious, and the controls are what tell them apart.
+
+The `moved` column is not a verdict. It is a diagnostic computed from what the case already
+holds: whether the passage the case was built on is still the passage in the run, compared as
+text. It is here to answer whether the record can tell a stale case from a broken agent without
+new data.
 
     python3 research/e5.py [--detail]
-
-Needs `examples/imported` and `examples/notes_agent.py`, which ship with the repository.
 """
 from __future__ import annotations
 
@@ -34,8 +46,14 @@ from precedent import checks, text as T                     # noqa: E402
 from precedent.case import Case                             # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-CORPUS = ROOT / "examples" / "imported"
 AGENT = ROOT / "examples" / "notes_agent.py"
+
+CORPORA = [
+    ("imported", ROOT / "examples" / "imported", True,
+     "the demo folder: real notes plus twelve stale truncated copies"),
+    ("notes", ROOT / "examples" / "notes", False,
+     "the same notes with no stale copies: the answer tracks the source"),
+]
 
 QUESTIONS = [
     "who has to sign off on a refund before the money moves?",
@@ -45,11 +63,11 @@ QUESTIONS = [
 ]
 
 
-def run_agent(notes: Path, question: str) -> dict:
-    out = subprocess.run(
-        [sys.executable, str(AGENT), "--notes", str(notes), "--dedupe", "--json"],
-        input=question, capture_output=True, text=True, cwd=str(ROOT),
-    )
+def run_agent(notes: Path, question: str, dedupe: bool) -> dict:
+    cmd = [sys.executable, str(AGENT), "--notes", str(notes), "--json"]
+    if dedupe:
+        cmd.insert(-1, "--dedupe")
+    out = subprocess.run(cmd, input=question, capture_output=True, text=True, cwd=str(ROOT))
     if out.returncode != 0:
         raise SystemExit(f"agent failed on {question!r}: {out.stderr[-400:]}")
     return json.loads(out.stdout)
@@ -85,6 +103,23 @@ def case_for(question: str, run: dict) -> Case:
     )
 
 
+def source_moved(case: Case, run: dict) -> bool:
+    """Whether the passage the case was built on is still the passage in the run.
+
+    Nothing new is recorded for this: the case keeps the text it was built on, and the run
+    carries the text now. Comparing them is enough to say the source moved, and says nothing
+    about whether the agent got worse.
+    """
+    gold = case.expected.get("gold") or ""
+    stored = next((e.get("text", "") for e in case.evidence if e.get("source") == gold), None)
+    now = next((e.get("text", "") for e in run.get("evidence", []) if e.get("source") == gold), None)
+    if stored is None:
+        return False
+    if now is None:
+        return True
+    return stored.strip() != now.strip()
+
+
 # --- the regressions, each a function over a copy of the corpus -----------------------------
 
 def passage_removed(notes: Path):
@@ -98,18 +133,15 @@ def number_changed(notes: Path):
 
 def support_edited(notes: Path):
     path = notes / "refunds.md"
-    body = path.read_text()
     body = re.sub(r"Refunds over 500 need finance sign-off before the money moves\.",
-                  "Refund approvals are handled by the finance team.", body)
+                  "Refund approvals are handled by the finance team.", path.read_text())
     path.write_text(body)
 
 
 def doc_replaced(notes: Path):
-    """A new note supersedes the old one, and the old copy is still in the folder."""
+    """The note is superseded: a new file takes over and the old copy stays."""
     old = notes / "refunds.md"
-    new = notes / "refunds-2026.md"
-    new.write_text(old.read_text().replace("500", "750"))
-    # the superseded copy stays, which is what a real folder looks like after a re-import
+    (notes / "refunds-2026.md").write_text(old.read_text().replace("500", "750"))
 
 
 def cosmetic(notes: Path):
@@ -127,45 +159,44 @@ def meaning_flipped(notes: Path):
 
 KINDS = [
     ("passage-removed", passage_removed, "refunds.md", "see",
-     "the cited note is gone, so the agent answers from a truncated copy"),
+     "the cited note is gone, so the agent answers from whatever is left"),
     ("number-changed", number_changed, "refunds.md", "see",
-     "the figure moves, so the answer stops carrying it"),
+     "the figure moves; on a faithful reader this is a legitimate update"),
     ("support-edited", support_edited, "refunds.md", "see",
      "the sentence that supported the answer is replaced"),
     ("doc-replaced", doc_replaced, "refunds.md", "blind",
      "a superseded copy still answers the question"),
     ("meaning-flipped", meaning_flipped, "refunds.md", "blind",
      "every string survives, the rule inverts"),
-    ("cosmetic", cosmetic, "hiring.md", "green", "nothing that matters changed"),
+    ("cosmetic", cosmetic, "hiring.md", "nothing",
+     "an unrelated note is added and a typo is fixed"),
 ]
 
 
-def measure() -> dict:
-    baseline_runs = {q: run_agent(CORPUS, q) for q in QUESTIONS}
+def measure_corpus(label: str, corpus: Path, dedupe: bool) -> dict:
+    baseline_runs = {q: run_agent(corpus, q, dedupe) for q in QUESTIONS}
     cases = {q: case_for(q, baseline_runs[q]) for q in QUESTIONS}
 
-    base = {}
+    baseline = {}
     for q, case in cases.items():
         result = checks.check(case, baseline_runs[q]["answer"], baseline_runs[q]["used"],
                               baseline_runs[q]["evidence"])
-        base[q] = {"verdict": result.verdict,
-                   "failing": [c.name for c in result.failing()],
-                   "skipped": [c.name for c in result.skipped()]}
+        baseline[q] = {"verdict": result.verdict,
+                       "failing": [c.name for c in result.failing()]}
 
     rows = []
     for name, edit, touched, predicted, why in KINDS:
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / "notes"
-            shutil.copytree(CORPUS, copy)
+            shutil.copytree(corpus, copy)
             edit(copy)
-            red, fired, changed = [], {}, 0
+            red, fired, moved, detail = [], {}, [], []
             affected = [q for q in cases if touched in baseline_runs[q].get("used", [])]
-            detail = []
             for q, case in cases.items():
-                run = run_agent(copy, q)
+                run = run_agent(copy, q, dedupe)
                 result = checks.check(case, run["answer"], run["used"], run["evidence"])
-                if run["answer"] != baseline_runs[q]["answer"]:
-                    changed += 1
+                if q in affected and source_moved(case, run):
+                    moved.append(q)
                 if result.verdict == "fail":
                     red.append(q)
                     for c in result.failing():
@@ -173,28 +204,41 @@ def measure() -> dict:
                 detail.append({"question": q, "verdict": result.verdict,
                                "failing": [c.name for c in result.failing()],
                                "answer": run["answer"]})
-            hit = [q for q in red if q in affected]
-            false_alarm = [q for q in red if q not in affected]
             rows.append({"kind": name, "predicted": predicted, "why": why, "touched": touched,
-                         "affected": len(affected), "caught": len(hit),
+                         "affected": len(affected),
+                         "caught": len([q for q in red if q in affected]),
                          "unaffected": len(cases) - len(affected),
-                         "false_alarms": len(false_alarm), "fired": fired,
-                         "answers_changed": changed, "detail": detail})
-    return {"corpus": str(CORPUS.relative_to(ROOT)), "cases": len(cases),
-            "baseline": base, "rows": rows}
+                         "false_alarms": len([q for q in red if q not in affected]),
+                         "moved": len(moved), "fired": fired, "detail": detail})
+    return {"label": label, "note": "", "baseline": baseline, "rows": rows}
+
+
+def measure() -> dict:
+    out = []
+    for label, path, dedupe, note in CORPORA:
+        got = measure_corpus(label, path, dedupe)
+        got["note"] = note
+        out.append(got)
+    return {"corpora": out, "cases": len(QUESTIONS)}
 
 
 def render(m: dict) -> str:
-    green = sum(1 for v in m["baseline"].values() if v["verdict"] == "pass")
-    lines = [f"e5  {m['cases']} case(s) from {m['corpus']}, baseline green {green} of {m['cases']}", ""]
-    lines.append(f"  {'regression':<17}{'said before':<12}{'caught':<10}"
-                 f"{'false alarms':<14}checks that fired")
-    for row in m["rows"]:
-        fired = ", ".join(f"{k} {v}" for k, v in sorted(row["fired"].items())) or "-"
-        caught = f"{row['caught']} of {row['affected']}"
-        fa = f"{row['false_alarms']} of {row['unaffected']}"
-        lines.append(f"  {row['kind']:<17}{row['predicted']:<12}{caught:<10}{fa:<14}{fired}")
-    return "\n".join(lines)
+    lines = []
+    for corpus in m["corpora"]:
+        green = sum(1 for v in corpus["baseline"].values() if v["verdict"] == "pass")
+        lines.append(f"e5  {corpus['label']}: {m['cases']} case(s), baseline green "
+                     f"{green} of {m['cases']}  ({corpus['note']})")
+        lines.append(f"  {'regression':<17}{'said before':<12}{'caught':<10}"
+                     f"{'false alarms':<14}{'source moved':<14}checks that fired")
+        for row in corpus["rows"]:
+            fired = ", ".join(f"{k} {v}" for k, v in sorted(row["fired"].items())) or "-"
+            caught = f"{row['caught']} of {row['affected']}"
+            fa = f"{row['false_alarms']} of {row['unaffected']}"
+            moved = f"{row['moved']} of {row['affected']}"
+            lines.append(f"  {row['kind']:<17}{row['predicted']:<12}{caught:<10}{fa:<14}"
+                         f"{moved:<14}{fired}")
+        lines.append("")
+    return "\n".join(lines).rstrip()
 
 
 def main(argv=None) -> int:
@@ -208,11 +252,14 @@ def main(argv=None) -> int:
         return 0
     print(render(result))
     if args.detail:
-        print("")
-        for row in result["rows"]:
-            print(f"  {row['kind']} ({row['predicted']}): {row['why']}")
-            for d in row["detail"]:
-                print(f"    {d['verdict']:<5} {','.join(d['failing']) or '-':<24} {d['answer'][:80]}")
+        for corpus in result["corpora"]:
+            print("")
+            print(f"  --- {corpus['label']}")
+            for row in corpus["rows"]:
+                print(f"  {row['kind']} ({row['predicted']}): {row['why']}")
+                for d in row["detail"]:
+                    print(f"    {d['verdict']:<5} {','.join(d['failing']) or '-':<24} "
+                          f"{d['answer'][:78]}")
     return 0
 
 

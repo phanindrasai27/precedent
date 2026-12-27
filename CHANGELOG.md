@@ -18,6 +18,16 @@
 - Every detection came from `case-facts` and `evidence`, the string checks; `cited-numbers` and
   `word-floor` fired zero times on these answers. The check that failed as a correctness gate is
   the one that does the harness's job.
+- The variant run, on the same notes without the stale copies so the answer tracks the source:
+  a faithful reader that answers correctly about the new source turns 5 of 6 affected runs red,
+  and every one of those reds means "this case is out of date" rather than "this agent is broken".
+  The inverted rule stays green on both folders. The harness is correct while the corpus is
+  frozen, and wrong in both directions once it moves.
+- The stale-case question, answered without building anything: the source moving is recoverable
+  from what the record already holds (the case keeps the passage text it was built on and the run
+  carries the text now, compared as a `source moved` column), while whether the answer is worse
+  needs a fresh expectation and so new data. The move signal is too coarse for a verdict: it
+  fires on a typo fixed in a note a case merely retrieves.
 - `research/e5.py` and `tests/test_regressions.py`, which run the whole experiment as a test.
 
 ## 0.5.0

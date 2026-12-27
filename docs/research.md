@@ -20,11 +20,15 @@ qualification is exact string comparison against an exact source: a number in th
 id in the retrieved set.
 
 A fifth experiment then put the harness to its actual job, noticing that a passing case has
-stopped resting on its source. It catches a removed passage on both cases that depend on it and
-raises no false alarm on the ones that do not, and it is blind to a rule inverted in the source,
-which is the same blindness as the coverage floor one level up. It also cannot tell a broken
-agent from a case that has gone stale, which is the failure mode that gets a harness switched
-off. The conclusion is that this class of tool is a regression harness and
+stopped resting on its source. On a frozen corpus it does that job: it catches a removed passage
+on both cases that depend on it and raises no false alarm on the ones that do not. On a corpus
+that changes under it, it is wrong in both directions at once. Given a faithful reader that
+answers correctly about the new source, five of six affected runs came back red, every one of
+them meaning "this case is out of date" rather than "this agent is broken"; and the one change
+that actually inverted a rule stayed green, because a source can be edited in a way that keeps
+every string. **The harness is correct only while the corpus is frozen.** That, and the
+inability to tell a stale case from a broken agent, is the failure mode that gets a harness
+switched off. The conclusion is that this class of tool is a regression harness and
 not a correctness oracle, and that the difference is worth stating in the tool rather than
 discovered by its users.
 
@@ -261,6 +265,59 @@ detection rate and not yet a false-alarm rate for legitimate source changes. A h
 wolf on a policy update is a harness people switch off, and nothing here measures how often it
 would.
 
+### The variant: a faithful re-reader, and the false-alarm rate
+
+The first run used the demo folder, where twelve stale truncated copies of one note sit beside it
+and the agent's answer can move for reasons that have nothing to do with the edit. That measures
+detection. It does not measure what happens when the source legitimately changes and the agent
+answers correctly about the new source, which is the question every corpus that changes under the
+tool will ask. So the same six edits were run against `examples/notes`, the same notes without the
+stale copies, where the answer tracks the source.
+
+| regression | said before | caught | false alarms | source moved |
+|---|---|---|---|---|
+| the cited note is deleted | see | 2 of 2 | 0 of 2 | 2 of 2 |
+| the figure in the note changes | see | 2 of 2 | 0 of 2 | 2 of 2 |
+| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 2 | 2 of 2 |
+| the note is superseded, old copy stays | blind | 2 of 2 | 0 of 2 | 0 of 2 |
+| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 2 | 2 of 2 |
+| a note nothing depends on is added, a typo fixed | nothing | 0 of 3 | 0 of 1 | 1 of 3 |
+
+Every one of those five reds is a correct answer. Where the figure moved the agent answered
+"Refunds over 700 need finance sign-off", which is true of the new source, and the case was out
+of date. Where the note was superseded it answered "over 750" from the new file. Where the
+supporting sentence was replaced and where the note was deleted, it refused, which is the right
+behaviour when the note no longer answers the question. So on a corpus that changes, the harness
+reports five reds that mean "this case is out of date", and reports green on the one edit that
+actually inverted the rule.
+
+That is the sharpest statement this measurement supports, and it is not the one I expected:
+
+> The harness is correct while the corpus is frozen. When the corpus moves, it is wrong in both
+> directions at once: red for answers that are right about the new source, green for a rule that
+> the source no longer says.
+
+### Is a stale case distinguishable from a broken agent?
+
+Not built, as instructed. The narrower question was whether the distinction is recoverable from
+what the record already holds. Half of it is.
+
+**The source moving is recoverable, with no new data.** The case stores the passage text it was
+built on; the run carries the text now; comparing them is the `source moved` column. It reads
+2 of 2 for every kind that edits the note a case depends on, 0 of 2 when a new file takes over
+(the gold name is simply gone, which is also a move), and 1 of 3 for a typo fixed in a note three
+cases merely retrieve. No new field, no new capture.
+
+**Whether the answer is worse is not recoverable.** That needs an expectation for the new source,
+which is a person or a known-good run against the new corpus: new data, and the cost is one
+re-capture per affected case. The person maintaining the corpus pays it every time the corpus
+legitimately changes, which is exactly when they are least inclined to.
+
+**And the move signal is too coarse to be a verdict.** It fires on a typo fix in a passage a case
+merely retrieves. Used as a third verdict it would replace one wrong red with another, which is
+why the honest answer today is that the tool should stay quiet rather than guess, and why nothing
+was built.
+
 **And the check that did the work is the one E2 rejected.** Every detection came from
 `case-facts` or `evidence`, the string checks. `cited-numbers` and `word-floor` fired zero times,
 because these answers carry no numbers and their sentences are quoted verbatim. The check that
@@ -309,11 +366,11 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
 3. **A traffic mix where the failures are mostly factual.** C1 is conversational and mostly not
    about correctness. On document question answering, where answers are short and facts are
    numbers, the ceiling could be far higher than 8%.
-4. **A measurement of the stale-case false alarm rate.** An agent that updates a figure when
-   the source updates it, replayed against a case captured before the change, would tell us how
-   often the harness cries wolf on a legitimate policy change. If that rate is high, the harness
-   needs a way to say "this case is out of date" separately from "this answer is wrong", and
-   nothing here provides one.
+4. **A stale-case signal that is not coarse.** The false alarm rate is measured above and it is
+   high: five of six affected runs on a faithful reader. What is missing is a way to say "this
+   case is out of date" that does not also fire on a typo in a note a case merely retrieves. A
+   design that separates those two without new data would change the conclusion above; nothing
+   here does.
 5. **Two readers agreeing on the labels.** If independent readers disagree about whether an
    answer was wrong, the label is not stable enough to score anything, and the corpus has to be
    built differently: failures named by whoever noticed them, with the wrong value written down.

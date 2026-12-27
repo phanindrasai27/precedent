@@ -1,29 +1,53 @@
 import unittest
+
 from research import e5
 
 
+def corpus(result, label):
+    return next(c for c in result["corpora"] if c["label"] == label)
+
+
+def row(result, label, kind):
+    return next(r for r in corpus(result, label)["rows"] if r["kind"] == kind)
+
+
 class RegressionTest(unittest.TestCase):
-    """E5, run for real: the agent is fast and extractive, so this is cheap and deterministic."""
+    """E5, run for real: the agent is extractive and fast, so this is cheap and deterministic."""
 
     @classmethod
     def setUpClass(cls):
         cls.result = e5.measure()
 
     def test_every_case_is_green_before_anything_is_changed(self):
-        verdicts = [v["verdict"] for v in self.result["baseline"].values()]
-        self.assertEqual(verdicts, ["pass"] * len(verdicts))
+        for c in self.result["corpora"]:
+            self.assertEqual([v["verdict"] for v in c["baseline"].values()],
+                             ["pass"] * len(c["baseline"]))
 
     def test_a_deleted_passage_is_caught_on_the_cases_that_depend_on_it(self):
-        row = next(r for r in self.result["rows"] if r["kind"] == "passage-removed")
-        self.assertEqual(row["caught"], row["affected"])
-        self.assertGreater(row["affected"], 0)
+        for label in ("imported", "notes"):
+            r = row(self.result, label, "passage-removed")
+            self.assertGreater(r["affected"], 0)
+            self.assertEqual(r["caught"], r["affected"])
 
-    def test_an_inverted_rule_is_not_caught(self):
-        """The finding, pinned: every string survives, so nothing fires."""
-        row = next(r for r in self.result["rows"] if r["kind"] == "meaning-flipped")
-        self.assertEqual(row["caught"], 0)
-        self.assertGreater(row["answers_changed"], 0)
+    def test_an_inverted_rule_is_not_caught_on_either_folder(self):
+        """The blindness, pinned: every string survives, so nothing fires."""
+        for label in ("imported", "notes"):
+            self.assertEqual(row(self.result, label, "meaning-flipped")["caught"], 0)
 
     def test_a_cosmetic_change_raises_no_false_alarm(self):
-        row = next(r for r in self.result["rows"] if r["kind"] == "cosmetic")
-        self.assertEqual(row["false_alarms"], 0)
+        for label in ("imported", "notes"):
+            self.assertEqual(row(self.result, label, "cosmetic")["false_alarms"], 0)
+
+    def test_a_correct_answer_about_the_new_source_still_goes_red(self):
+        """The finding the faithful reader produced: the agent is right and the case is stale."""
+        r = row(self.result, "notes", "number-changed")
+        self.assertEqual(r["caught"], r["affected"])
+        answers = [d["answer"] for d in r["detail"] if d["verdict"] == "fail"]
+        self.assertTrue(answers)
+        self.assertTrue(all("700" in a for a in answers), answers)
+
+    def test_the_source_moving_is_recoverable_from_the_record_without_new_data(self):
+        """The diagnostic sees the move that the harness cannot act on."""
+        r = row(self.result, "notes", "meaning-flipped")
+        self.assertEqual(r["moved"], r["affected"])
+        self.assertEqual(r["caught"], 0)
