@@ -24,7 +24,7 @@ Same corpus as the cases were captured on:
 
 | case | expected | other_agent | verdict |
 |---|---|---|---|
-| near-duplicate import | finance and 500 in the answer | answered from a truncated copy | fail, `fact` missing 500 and finance |
+| near-duplicate import | finance and 500 in the answer | answered from a truncated copy | fail, `case-facts` missing 500 and finance |
 | stale policy note, same corpus as capture | 500, never 250 | answered 250 | fail, `trap` repeated 250 |
 | unanswerable question | refuse | refused | pass |
 

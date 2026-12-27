@@ -34,12 +34,12 @@ wrong and the answer after it right, derive the expected facts from the right an
 whether the check fires on the wrong one.
 
 It always does. `precedent/text.py:anchors()` takes the numbers and names and words that the
-right answer has and the observed answer does not — by construction. So `fact` cannot pass on
+right answer has and the observed answer does not — by construction. So `case-facts` cannot pass on
 the observed answer and cannot fail on the expected one, whatever the check does. Measured on
-25 real corrected turns (Experiment 1 below): `fact` fired on **25 of 25** wrong answers and
+25 real corrected turns (Experiment 1 below): `case-facts` fired on **25 of 25** wrong answers and
 passed **25 of 25** right ones. That is not a detection rate. It is the derivation.
 
-`overlap` has the same shape from the other side: it scores the candidate against the
+`answer-overlap` has the same shape from the other side: it scores the candidate against the
 reference answer's own vocabulary, so the reference answer scores 1.0 on itself. It fired on
 23 of 25 wrong answers and passed 25 of 25 right ones, and neither number means anything
 either.
@@ -79,18 +79,18 @@ person who wrote the check.
 
 | check | what it claims | what it actually compares | corpus that would test it | keep if |
 |---|---|---|---|---|
-| `fact` | the answer contains the facts that make it right | substring, stem and comma-stripped-number containment of strings taken from a reference answer | 20 wrong answers that contain the right strings, plus 20 correct alternatives that word them differently | ≥80% of the wrong caught, ≤10% of the alternatives flagged |
-| `overlap` | this is the same answer, not a different one that sounds like it | share of the reference answer's distinct stemmed terms present in the candidate, floor 0.5 | 20 correct alternatives (must pass) and 20 wrong answers on the same topic (must fail) | ≥80% / ≤10%, and a question put to it must not clear the floor |
+| `case-facts` | the answer contains the facts that make it right | substring, stem and comma-stripped-number containment of strings taken from a reference answer | 20 wrong answers that contain the right strings, plus 20 correct alternatives that word them differently | ≥80% of the wrong caught, ≤10% of the alternatives flagged |
+| `answer-overlap` | this is the same answer, not a different one that sounds like it | share of the reference answer's distinct stemmed terms present in the candidate, floor 0.5 | 20 correct alternatives (must pass) and 20 wrong answers on the same topic (must fail) | ≥80% / ≤10%, and a question put to it must not clear the floor |
 | `support` | every sentence is in the passage it cites, numbers included | 50% word coverage of the sentence against the passage, plus every number present | cited sentences from real runs, each with one number changed (must fail) and one word replaced by a synonym (must pass) | 100% of changed numbers caught, ≤10% of faithful paraphrases flagged |
 | `refusal` | on a question the passages do not answer, it said so | 15 fixed phrases as substrings | real refusals from real agents (must match), and real answers (must not) | ≥80% of real refusals matched, ≤5% of real answers matched by accident |
 | `trap` | the answer repeats a wrong fact the case names | substring containment of a string a person chose | a corpus where the wrong fact is known independently of the answer being scored | fires on the mixed line, silent on the corrected one, and the string is not a legitimate fact elsewhere |
 | `evidence` | the run retrieved the passage that answers it | id membership in the run's retrieved set | 20 runs with a gold passage a person named | 100% agreement with a person reading the retrieved set |
 
 Two of these are already known to be weak in one direction and it is written down nowhere:
-`fact` compares strings (a different word for the same thing fails it), and `support`'s 50%
+`case-facts` compares strings (a different word for the same thing fails it), and `support`'s 50%
 floor was ported from vault-bookmarks and has never been measured for false alarms on a
 paraphrase. `trap` cannot be derived at all — a trap taken from the wrong answer is circular
-for the same reason `fact`'s anchors are, so it needs a person who knows what the right answer
+for the same reason `case-facts`'s anchors are, so it needs a person who knows what the right answer
 was.
 
 ## The bar, stated before the results
@@ -128,8 +128,8 @@ the method and the numbers are.
 
 | check | could run on |
 |---|---|
-| `fact` | 25 of 25 |
-| `overlap` | 25 of 25 |
+| `case-facts` | 25 of 25 |
+| `answer-overlap` | 25 of 25 |
 | `support` | 0 of 25 |
 | `refusal` | 0 of 25 |
 | `trap` | 0 of 25 |
@@ -141,12 +141,12 @@ absent. The checks that do run are the two that compare two strings. So on this 
 tool's six checks are two checks, and everything the other four claim is a claim about a
 corpus shape the traffic does not have.
 
-**Circularity.** `fact` 25 of 25 on the wrong answer and 25 of 25 on the right one; `overlap`
+**Circularity.** `case-facts` 25 of 25 on the wrong answer and 25 of 25 on the right one; `answer-overlap`
 23 of 25 and 25 of 25. As above, these are the derivation, not detection. Recorded here
 because a report that printed only the first column would look like a triumph.
 
 **Teeth.** 25 pairs had a fact to check. Deleting the anchor from the right answer turned
-`fact` red in 22 of them. Three did not, and the two reasons are different:
+`case-facts` red in 22 of them. Three did not, and the two reasons are different:
 
 - two pairs (five anchors) could not be tested this way at all: the anchor is stored in the
   normalised form — `1237` from `1,237`, `tendency` from `tendencies` — so deleting the raw
@@ -157,7 +157,7 @@ because a report that printed only the first column would look like a triumph.
   README says a derived fact is printed when the case is created so a person can delete it.
   This experiment is the evidence for that sentence.
 
-**Discrimination, the one non-circular number.** A question put to `overlap` as if it were an
+**Discrimination, the one non-circular number.** A question put to `answer-overlap` as if it were an
 answer cleared the 0.5 floor on 1 of 25 pairs (4%, 95% CI 1–20%). So the check is not simply
 rewarding topic: asked to tell an answer from a reply on the same subject, it mostly can.
 
@@ -184,7 +184,7 @@ them failures would be wrong about two thirds of its own members, and every chec
 scored against a label that does not mean what it says.
 
 **A defect the experiment found, before it could say anything about the checks.** Two pairs
-failed `fact` on their own right answer. Both causes were in the tool:
+failed `case-facts` on their own right answer. Both causes were in the tool:
 
 - `anchors()` stores numbers with their commas removed (`1237`) and words in their stemmed
   form (`tendency`), and `_fact` compared them to the raw text. An answer saying `1,237` or
@@ -193,7 +193,7 @@ failed `fact` on their own right answer. Both causes were in the tool:
   them.
 
 Fixed in `precedent/checks.py` (`_has`), with four tests, including one that asserts a case
-never fails its own right answer. 86 tests. On the same corpus `fact` now passes 25 of 25
+never fails its own right answer. 86 tests. On the same corpus `case-facts` now passes 25 of 25
 right answers.
 
 ## Experiment 2: does a check pass an answer written by someone else?
@@ -217,23 +217,23 @@ labelled wrong by other readers voting, not by me.
 
 | | rate over 20 | bar |
 |---|---|---|
-| `fact` passes the correct alternative (all its facts) | 1 (5%) | ≥90% |
-| `fact` passes the correct alternative (half its facts) | 5 (25%) | ≥90% |
-| `fact` catches the wrong answer | 20 (100%) | ≥80% |
-| `overlap` passes the correct alternative | 7 (35%) | ≥90% |
-| `overlap` catches the wrong answer | 16 (80%) | ≥80% |
+| `case-facts` passes the correct alternative (all its facts) | 1 (5%) | ≥90% |
+| `case-facts` passes the correct alternative (half its facts) | 5 (25%) | ≥90% |
+| `case-facts` catches the wrong answer | 20 (100%) | ≥80% |
+| `answer-overlap` passes the correct alternative | 7 (35%) | ≥90% |
+| `answer-overlap` catches the wrong answer | 16 (80%) | ≥80% |
 
-Teeth: deleting one fact from the reference turned `fact` red on 20 of 20, so the check can
+Teeth: deleting one fact from the reference turned `case-facts` red on 20 of 20, so the check can
 fire on this text and its silence would have meant something.
 
-**What this says.** `fact` catches every downvoted answer and flags 19 of 20 correct ones. A
+**What this says.** `case-facts` catches every downvoted answer and flags 19 of 20 correct ones. A
 check that says no to 95% of correct answers and no to 100% of wrong ones is not
 discriminating; it is a constant no with a little noise, and the detection column is an
-artefact of that. `overlap` is better and still far past the bar: it flags 13 of 20 correct
+artefact of that. `answer-overlap` is better and still far past the bar: it flags 13 of 20 correct
 answers, which would make any case set red most of the time it met an answer it had not seen.
 
 The strict rule is arguable, so the same run reports a looser one: with half the facts
-counting, `fact` still flags 15 of 20 correct answers. With only the quadruples whose reference
+counting, `case-facts` still flags 15 of 20 correct answers. With only the quadruples whose reference
 named five facts or fewer, one of four alternatives passes. The result is not an artefact of
 demanding every fact; it holds at every strength tried.
 
@@ -252,40 +252,104 @@ calls them reference checks and says what they compare. A reader who thinks the 
 enforced as written has the better of the argument on the letter of it, and the disagreement is
 worth having once, here, rather than being settled by a quiet edit.
 
-The open consequence is in the claim record: `expected-facts` is written as a `gate` over a
-case set, and under this reading it is a gate about the case's own facts, not about the agent's
-correctness. Renaming it would touch the shared record and every repo that reads it, so it is
-left as it is and flagged rather than changed in one repository.
+The consequence was in the claim record, and the ruling was to take it there rather than
+leave it in one repository. The claim was `expected-facts`; it is now `case-facts`, same shape,
+because the old name claimed the answers were right rather than that they still carried the
+facts the case was recorded with. This repository emits the new id, and `fact` and `overlap` are
+now `case-facts` and `answer-overlap` everywhere they appear.
 
-A check can only be as good as its reference. Where a person has read the case and named the
-one fact that makes the difference, `fact` is a sharp test of that fact. Where the reference is
-a whole answer and the facts are everything in it, `fact` asks whether two people wrote the
-same words, which is not a question about correctness and should not be reported as one.
+What is not done here: the record's own migration note lives in the `basis` repository, which is
+not reachable from this one, so the line that explains the rename to every other repo reading
+the record still has to land there. Until it does, a consumer looking for `expected-facts` will
+find nothing, which is the cost of a rename and the reason it has to be one change across the
+family rather than one repo at a time.
 
-## Experiments 3 to 5, designed and not run
+## Experiment 3: the two halves of `support`
 
-Each is stated so it can come back negative, and each has its negative case built in: an
-experiment where the check cannot be made to fail has not tested the check.
+`support` says a sentence is in the passage it cites when half its words are there and every
+number in it is there too. Two rules, two different claims, measured apart.
 
-**E3 — the two halves of `support`.** Take 20 cited sentences from real runs. Change one
-number in each (must go red: the number rule). Replace one content word with a synonym (must
-stay green: the coverage rule). Report both rates separately, because they fail differently:
-the number rule is exact and cheap, the 50% floor is a borrowed threshold nobody has measured.
-Negative case: a sentence whose meaning is inverted by one word ("refunds over 500 are
-approved" → "refunds under 500 are approved") — both words are in the passage, so coverage
-passes. If `support` passes that, say so plainly: it checks vocabulary, not meaning.
+Corpus: a Wikipedia article and its Simple English counterpart, which is a separate article
+written independently by other editors. A sentence from the simple article tested against the
+standard article's text is a faithful paraphrase nobody wrote for this check. Five article
+pairs (Sundial, Coffee, Vaccine, Printing press, Plate tectonics), 117 paraphrase sentences, and
+the passage is the whole standard article, which is generous: coverage is measured against
+everything, not one paragraph.
 
-**E4 — the refusal phrase list.** 15 substrings, no measurement. On any corpus of real agent
-answers: how many real refusals use none of the phrases (recall), and how many ordinary
-answers contain one by accident (precision). "Not in" and "cannot" are common in ordinary
-sentences. This is the cheapest experiment here — a folder of answers and a person reading
-them — and it needs no passages at all.
+| | rate | bar |
+|---|---|---|
+| a sentence copied out of the passage passes | 200 of 200 (100%) | 100% |
+| a Simple English paraphrase passes | 104 of 117 (89%) | ≥90% |
+| a changed number is caught | 166 of 166 (100%) | 100% |
+| a sentence with its meaning flipped is caught | 0 of 44 (0%) | ≥80% |
 
-**E5 — label agreement, at scale.** E1's rubric, applied to a few hundred corrected turns by
-two people independently, reporting agreement. If the two readers disagree about whether an
-answer was wrong, the label is not stable enough to score a check against, and the corpus has
-to be built differently: failures named by whoever noticed them, with the wrong value written
-down, not corrections inferred from the next message.
+**The number rule earns its place exactly.** 166 of 166, no misses, no judgement calls. It is
+the one thing in this family that does what its name says, and it is cheap: a number in an
+answer either appears in the source or it does not.
+
+**The coverage floor is a vocabulary test, not a support test.** Swap `over` for `under`,
+`before` for `after`, `more` for `less`, and the sentence passes every time, because every word
+of it is in the passage. That is 0 of 44 caught, against a bar of 80%. It also rejects 11% of
+faithful paraphrases (the pass rate is 89%, a point under the bar). A floor that passes an
+inverted sentence and fails a paraphrase is measuring which words are present, which is worth
+knowing and is not what the check's name says.
+
+One correction worth recording: the first run reported 41% on changed numbers, and that was the
+control's fault, not the check's. With the whole article as the passage, a number changed from
+1960 to 1961 often still appears somewhere in the article, so the rule is satisfied legitimately.
+The control now only counts a change to a number the passage does not contain, and the rate goes
+to 100%. A control that cannot fail measures the corpus.
+
+## Experiment 4: the refusal phrase list
+
+`refusal` looks for 15 fixed phrases. Two numbers decide whether that works, and both are cheap.
+
+**Precision, on 60 ordinary answers** (the reference, alternative and downvoted answers from
+E2's 20 questions): 14 of 60 contain a listed phrase, 23%, against a bar of ≤5%. The offender is
+`can't`, which fires 8 times in ordinary prose: "I can't completely agree with the tone of most
+of these answers" is not a refusal to answer.
+
+**Recall, on real refusals from the private corpus.** Of 949 agent answers, 42 mention a
+limitation in any of 23 phrasings. Reading those, 5 have refusal as their whole point. The list
+matched 3 of 5 (60%, bar ≥80%). The two it missed are the phrasing this agent actually uses:
+"I don't have a confirmed answer for whether X, so I won't invent one."
+
+Both halves fail. It is a list of phrases, not a check, and it is tuned to the demo's wording
+("I cannot find anything in these notes that answers that") rather than to how an agent declines
+when it has no documents to cite. Five refusals is a small sample; the precision number is the
+one with weight, and it is 60 answers against a 5% bar.
+
+## Does anything in the family survive?
+
+Six checks, put through the same treatment, with the bar fixed before each run:
+
+| check | verdict |
+|---|---|
+| the number rule inside `support` | **survives as claimed.** 166 of 166 changed numbers caught, exact, keyless |
+| `case-facts` | survives only narrowed: 1 of 20 correct alternatives passed it, so it can say whether an answer came back to the case's facts, not whether it is right |
+| `answer-overlap` | survives only as a floor: 7 of 20 correct alternatives passed, but a question put to it cleared the floor 1 time in 25, so it does catch "this is not even an answer to the question" |
+| `support`'s coverage half | fails: passes inverted meaning 44 times out of 44, rejects 11% of faithful paraphrases |
+| `refusal` | fails both ways: 23% of ordinary answers match a phrase, 60% of real refusals do |
+| `trap` | unmeasured. It cannot be derived — a trap taken from the wrong answer is circular — so it needs a person's named wrong fact and no corpus of those exists here |
+| `evidence` | unmeasured. It is deterministic and the only true retrieval check, and it has never been run against a set of runs with gold ids |
+
+The pattern is not that these checks are bad. It is that each of them answers a narrower
+question than its name implies, and the narrowing is always the same one: **a keyless check can
+tell you whether an answer still rests on what the case was built on. It cannot tell you whether
+an answer is correct on data it has not seen.** The two things that survive unqualified are the
+ones that compare an exact string — a number, an id — to an exact source.
+
+That is a regression harness, and it is worth having. It is not a correctness oracle, and a tool
+in this family that implies otherwise will be believed until the first answer that is fluent,
+cites a real passage, and is wrong in a way no string comparison sees.
+
+## Experiment 5, designed and not run
+
+**E5 — label agreement, at scale.** E1's rubric, applied to a few hundred corrected turns by two
+people independently, reporting agreement. If two readers disagree about whether an answer was
+wrong, the label is not stable enough to score a check against, and the corpus has to be built
+differently: failures named by whoever noticed them, with the wrong value written down, not
+corrections inferred from the next message.
 
 ## What this does not settle
 
@@ -294,6 +358,8 @@ down, not corrections inferred from the next message.
   checks. The rubric is in the table; applying it again to the same corpus by someone else is
   the cheapest check on the check.
 - 25 pairs is small. The intervals are wide and are printed next to every rate for that reason.
+- E3's paraphrase corpus is five article pairs; E4's recall rests on five refusals. Both are
+  small and are reported with their counts for that reason.
 - E2's twenty quadruples come from one Q&A site and one subject. The selection rules are
   written down and the script takes any quadruples file, so the number can be re-run on another
   site; it has not been.
@@ -307,6 +373,8 @@ down, not corrections inferred from the next message.
 $ python3 research/e1.py path/to/transcripts            # availability, teeth, verdicts
 $ python3 research/e1.py path/to/transcripts --labels my-labels.jsonl --detail
 $ python3 research/e2.py quadruples.jsonl --detail      # does a check pass someone else's answer
+$ python3 research/e3.py articles.jsonl                 # the two halves of support
+$ python3 research/e4.py answers.jsonl --refusals refusals.jsonl   # the refusal phrase list
 ```
 
 A labels file is one JSON object per line: `{"file": ..., "turn": ..., "label": ...}`. It only

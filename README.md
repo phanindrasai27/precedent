@@ -8,6 +8,14 @@ against the agent on every change. Keyless, no model, no network, standard libra
 It is for the failure that is hardest to notice: an answer that is fluent, cites a real
 passage, and is wrong. Nothing crashes, no test fails, and a person reading it nods.
 
+That makes this a regression harness, not a correctness oracle, and the distinction is the
+whole of it. A keyless check cannot tell a correct answer from a wrong one on data it has not
+seen: measured against answers written by people who never saw this tool, the two checks that
+could run flagged 19 of 20 and 13 of 20 of the correct ones. What a keyless check can do is
+tell you whether an answer still rests on what the case was built on, which is the question a
+regression is. `docs/research.md` has both experiments, the bar they were measured against,
+and what each check would have to do to be worth keeping.
+
 ## Five commands
 
 ```console
@@ -115,7 +123,7 @@ The two failures:
 
 - **a near-duplicate import.** Twelve truncated copies of the refunds note land next to it.
   The short copies win on length normalisation, so the agent quotes one: a real sentence, from
-  a real note, cited, missing the 500 finance rule. The `fact` check catches it and `support`
+  a real note, cited, missing the 500 finance rule. The `case-facts` check catches it and `support`
   passes, because the sentence really is in the passage it cites. That is the difference
   between "supported by its evidence" and "right", and why they are separate checks.
 - **a stale note.** A superseded 2024 policy note is still in the folder, saying 250 where the
@@ -167,9 +175,9 @@ invents one, and it never judges whether the right answer is right.
 
 | check | question | can it be skipped |
 |---|---|---|
-| `fact` | does the answer carry the facts the case names | yes, if the case names none |
-| `overlap` | is this the case's right answer, or a different one that sounds like it | yes, if the case carries no right answer |
-| `support` | is every sentence in the passage it cites, numbers included | yes, if the answer carries no citations |
+| `case-facts` | does the answer carry the facts the case names | yes, if the case names none |
+| `answer-overlap` | is this the case's right answer, or a different one that sounds like it | yes, if the case carries no right answer |
+| `support` | is every number in the passage it cites, and most of every sentence's words | yes, if the answer carries no citations |
 | `refusal` | on a question the passages do not answer, did it say so | yes, on any other kind of case |
 | `trap` | does the answer repeat a wrong fact the case names | yes, if the case names no wrong fact |
 | `evidence` | did the run retrieve the passage that answers it | yes, if the case names no gold passage |
@@ -183,17 +191,17 @@ sentence this calls supported is one that app would call supported too.
 
 Four of these need something a conversational answer does not have: a `[n]` citation, the
 passages the run retrieved, the id of the passage that answers it, or a wrong fact somebody
-wrote down. Measured on 25 real corrected turns from one person's chats, `fact` and `overlap`
+wrote down. Measured on 25 real corrected turns from one person's chats, `case-facts` and `answer-overlap`
 ran on all 25, and `support`, `refusal`, `trap` and `evidence` ran on none. On that traffic
 they are not weak, they are absent. It is six checks when the run records its passages and the
 answer cites them, and two when it does not.
 
 ### And the two that run are reference checks
 
-`fact` and `overlap` ask whether the answer matches the case's own right answer. That is the
+`case-facts` and `answer-overlap` ask whether the answer matches the case's own right answer. That is the
 question a regression check should ask, and it is not the question "is this correct". Given 20
 questions from a public Q&A site, each with a second correct answer written by someone who
-never saw this tool, `fact` passed that answer 1 time in 20 and `overlap` 7 times in 20, while
+never saw this tool, `case-facts` passed that answer 1 time in 20 and `answer-overlap` 7 times in 20, while
 catching 20 and 16 of the downvoted answers. Both flag correct work at a rate no gate can
 afford. Read them as "the answer came back to the case's facts", not as "the answer is right".
 `docs/research.md` has the experiment and the bar it was measured against.
@@ -208,7 +216,7 @@ speaks, and validates every one against its rules before writing. Five claims, e
 |---|---|---|
 | `cases-pass` | gate | every captured failure still fails |
 | `answer-supported` | gate | every cited sentence is still in the passage it cites |
-| `expected-facts` | gate | every answer still contains the facts that make it right |
+| `case-facts` | gate | every answer still carries the facts its case was recorded with |
 | `refusals-hold` | gate | on questions the passages do not answer, it still refuses |
 | `case-classes` | gate, completeness | how many of the three kinds of case the set covers |
 
@@ -250,7 +258,7 @@ against a different corpus can fail for a reason that is about the setup.
 - An answer with no citations is not checked for grounding at all, and the `answer-supported`
   claim then stays unproven and holds the whole set back. That is the tool saying it cannot
   see the thing you asked it to see.
-- The `fact` check compares strings. An inflected form of a fact passes it (`tendency` against
+- The `case-facts` check compares strings. An inflected form of a fact passes it (`tendency` against
   `tendencies`), and so does a number written with commas; a different word for the same thing
   does not. Every case says which strings it checks, and a derived one is printed when the case
   is created so it can be deleted: a derived anchor is not always unique in the answer.
@@ -260,6 +268,14 @@ against a different corpus can fail for a reason that is about the setup.
   the corpus each check would need, the bar it has to clear, and the first result.
 - It does not tell you whether the cited passage is the text at the cited lines. That is a
   different check on a different object.
+- `support` checks vocabulary, not meaning. A sentence with `over` swapped for `under` passes
+  every time, measured 44 times out of 44, because every word of it is in the passage. The
+  number rule beside it is the opposite: exact, 166 of 166 changed numbers caught. One half of
+  that check earns its place and the other half says which words are present.
+- `refusal` looks for 15 fixed phrases. On 60 ordinary answers, 23% contain one by accident,
+  and on real refusals it missed 2 of 5, both phrased the way this agent actually declines: "I
+  don't have a confirmed answer for that, so I won't invent one". `docs/research.md` has both
+  experiments.
 
 ## Install
 

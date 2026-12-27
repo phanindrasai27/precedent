@@ -1,6 +1,6 @@
 import unittest
 
-from research import e1, e2
+from research import e1, e2, e3, e4
 from precedent import text as T
 
 
@@ -100,3 +100,39 @@ class QuadrupleTest(unittest.TestCase):
 
     def test_the_check_can_be_made_to_go_red_on_each_quadruple(self):
         self.assertEqual(self.result["teeth_ok"], self.result["with_facts"])
+
+
+class SupportHalvesTest(unittest.TestCase):
+    """E3, on its own fixture: the number rule fires, the coverage rule does not see meaning."""
+
+    def setUp(self):
+        self.result = e3.measure("research/example-articles.jsonl")
+
+    def test_a_sentence_copied_from_the_passage_passes(self):
+        got, of = self.result["verbatim"]
+        self.assertGreater(of, 0)
+        self.assertEqual(got, of)
+
+    def test_a_changed_number_is_caught(self):
+        got, of = self.result["number"]
+        self.assertGreater(of, 0)
+        self.assertEqual(got, of)
+
+    def test_an_inverted_sentence_is_not_caught(self):
+        """The finding, pinned: every word is present, so the floor passes it."""
+        got, of = self.result["flip"]
+        self.assertGreater(of, 0)
+        self.assertEqual(got, 0)
+
+
+class RefusalListTest(unittest.TestCase):
+    def test_a_listed_phrase_matches_an_ordinary_answer_too(self):
+        hit = e4.fired("I can't agree that the toll is fair.")
+        self.assertTrue(hit)
+
+    def test_precision_and_recall_are_reported(self):
+        m = e4.measure("research/example-answers.jsonl", "research/example-refusals.jsonl")
+        self.assertEqual(m["answers"], 3)
+        self.assertEqual(m["refusals"], 2)
+        self.assertEqual(m["caught"], 1)
+        self.assertEqual(m["missed"], [[]])

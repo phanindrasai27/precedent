@@ -2,8 +2,8 @@
 
 Five checks, each answering a question a person can read in one line:
 
-  fact      does the answer contain the facts that make it right
-  overlap   is this the same answer at all, or a different one that sounds like it
+  case-facts      did the answer carry the facts this case was recorded with
+  answer-overlap  a topical floor: is this answer still about the same thing at all
   support   is every sentence of the answer in the passage it cites
   refusal   on a question the passages do not answer, did it say so
   evidence  did the run retrieve the passage that answers it
@@ -75,24 +75,33 @@ def _has(answer: str, want: str) -> bool:
     return want in T.numbers(answer) or low in T.numbers(answer)
 
 
-def _fact(case: Case, answer: str) -> CheckResult:
+def _case_facts(case: Case, answer: str) -> CheckResult:
     want = case.expected.get("must_contain") or []
     if not want:
-        return CheckResult("fact", "skip", "the case names no fact that makes the answer right",
+        return CheckResult("case-facts", "skip", "the case names no fact that makes the answer right",
                            unit="facts")
     missing = [w for w in want if not _has(answer, w)]
     n = len(want) - len(missing)
     if missing:
-        return CheckResult("fact", "fail",
+        return CheckResult("case-facts", "fail",
                            f"missing {', '.join(repr(m) for m in missing)}",
                            n, len(want), "facts")
-    return CheckResult("fact", "pass", f"all {len(want)} named facts present", n, len(want), "facts")
+    return CheckResult("case-facts", "pass", f"all {len(want)} named facts present", n, len(want), "facts")
 
 
-def _overlap(case: Case, answer: str) -> CheckResult:
+def _answer_overlap(case: Case, answer: str) -> CheckResult:
+    """A topical floor, not a similarity score.
+
+    It asks whether the answer is still about the same thing as the case's right answer, and
+    that is all it asks. Measured against correct answers written by other people it flags
+    most of them (docs/research.md, experiment 2), because a right answer to the same
+    question can use entirely different words. It is kept because "this is not even the same
+    answer" is worth knowing before the finer checks are read, not because it grades how
+    close two answers are.
+    """
     expected = case.expected.get("answer") or ""
     if not T.terms(expected):
-        return CheckResult("overlap", "skip", "the case carries no right answer to compare with",
+        return CheckResult("answer-overlap", "skip", "the case carries no right answer to compare with",
                            unit="expected terms")
     floor = float(case.expected.get("min_overlap", 0.5))
     score, missing = T.overlap(expected, answer)
@@ -100,7 +109,7 @@ def _overlap(case: Case, answer: str) -> CheckResult:
     n = of - len(missing)
     detail = (f"{score:.0%} of the right answer's words, floor {floor:.0%}"
               + (f"; missing {', '.join(missing[:6])}" if missing else ""))
-    return CheckResult("overlap", "pass" if score >= floor else "fail", detail,
+    return CheckResult("answer-overlap", "pass" if score >= floor else "fail", detail,
                        n, of, "expected terms")
 
 
@@ -186,7 +195,7 @@ def _evidence(case: Case, used: list) -> CheckResult:
 def check(case: Case, answer: str, used=None, evidence=None) -> CaseResult:
     used = used or []
     by_id = ({str(e["id"]): e for e in evidence if e.get("id")} if evidence else None)
-    checks = [_fact(case, answer), _overlap(case, answer), _support(case, answer, by_id),
+    checks = [_case_facts(case, answer), _answer_overlap(case, answer), _support(case, answer, by_id),
               _refusal(case, answer), _trap(case, answer), _evidence(case, used)]
     fails = [c for c in checks if c.verdict == "fail"]
     passes = [c for c in checks if c.verdict == "pass"]

@@ -39,7 +39,7 @@ from precedent import checks, text as T                     # noqa: E402
 from precedent.case import Case                             # noqa: E402
 from precedent.scan import proposals_in                     # noqa: E402
 
-CHECKS = ("fact", "overlap", "support", "refusal", "trap", "evidence")
+CHECKS = ("case-facts", "answer-overlap", "support", "refusal", "trap", "evidence")
 
 
 def case_for(proposal) -> tuple:
@@ -75,7 +75,7 @@ def teeth(case: Case, anchors: list) -> list:
         if broken.strip() == right.strip():
             out.append((anchor, "not in the right answer"))
             continue
-        if verdicts(case, broken)["fact"] != "fail":
+        if verdicts(case, broken)["case-facts"] != "fail":
             out.append((anchor, "still passes without it"))
     return out
 

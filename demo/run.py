@@ -37,7 +37,7 @@ UNANSWERABLE = "how many days of parental leave do we get?"
 REFUSAL = "I cannot find anything in these notes that answers that."
 
 # Not a captured run: one line a generating agent would plausibly write, mixing the current
-# note with the superseded one. It exists to show what the trap catches that the fact check
+# note with the superseded one. It exists to show what the trap catches that the case-facts check
 # does not, and it is labelled as written rather than captured wherever it is printed.
 MIXED = ("Anything under 500 can be approved by the support lead, and the 2024 policy "
          "said 250.")
@@ -157,7 +157,7 @@ def main() -> int:
     log.append(f"with the trap      {with_trap.verdict}")
     for c in with_trap.checks:
         log.append(f"  {c.name:<8} {c.verdict:<5} {c.detail}")
-    log.append(f"without the trap   {without_trap.verdict}   <- the fact check is satisfied; only the trap catches it")
+    log.append(f"without the trap   {without_trap.verdict}   <- the case-facts check is satisfied; only the trap catches it")
     for c in without_trap.checks:
         log.append(f"  {c.name:<8} {c.verdict:<5} {c.detail}")
     log.append("")

@@ -31,24 +31,24 @@ class FactTest(unittest.TestCase):
     def test_a_missing_fact_fails_and_names_itself(self):
         result = checks.check(make(), "Refunds need sign-off before the money moves. [1]")
         self.assertEqual(result.verdict, "fail")
-        self.assertEqual(by_name(result)["fact"].verdict, "fail")
-        self.assertIn("finance", by_name(result)["fact"].detail)
+        self.assertEqual(by_name(result)["case-facts"].verdict, "fail")
+        self.assertIn("finance", by_name(result)["case-facts"].detail)
 
     def test_the_fact_present_passes(self):
         result = checks.check(make(), "Refunds over 500 need finance sign-off. [1]")
-        self.assertEqual(by_name(result)["fact"].verdict, "pass")
+        self.assertEqual(by_name(result)["case-facts"].verdict, "pass")
 
     def test_a_fact_with_its_commas_taken_out_still_matches_the_number(self):
         """anchors() stores 1,237 as 1237; the answer still says 1,237."""
         case = make(must_contain=("1237",))
         result = checks.check(case, "Your bed is 1,237 a night. [1]")
-        self.assertEqual(by_name(result)["fact"].verdict, "pass")
+        self.assertEqual(by_name(result)["case-facts"].verdict, "pass")
 
     def test_a_stemmed_fact_still_matches_the_word_it_came_from(self):
         """anchors() stores the stem, tendency, from an answer that says tendencies."""
         case = make(must_contain=("tendency",))
         result = checks.check(case, "It reads tendencies, not events. [1]")
-        self.assertEqual(by_name(result)["fact"].verdict, "pass")
+        self.assertEqual(by_name(result)["case-facts"].verdict, "pass")
 
     def test_a_case_never_fails_its_own_right_answer(self):
         """The regression E1 found: a derived fact has to pass the answer it was taken from."""
@@ -56,16 +56,16 @@ class FactTest(unittest.TestCase):
         right = "The Cowies bed is 1,237 a night, and the moon reads tendencies, not events."
         wrong = "The Cowies bed is 1,400 a night."
         case = make(must_contain=T.anchors(right, wrong), expected=right)
-        self.assertEqual(by_name(checks.check(case, right))["fact"].verdict, "pass")
+        self.assertEqual(by_name(checks.check(case, right))["case-facts"].verdict, "pass")
 
     def test_a_fact_that_is_absent_still_fails(self):
         case = make(must_contain=("1237",))
         result = checks.check(case, "Your bed is 1,400 a night. [1]")
-        self.assertEqual(by_name(result)["fact"].verdict, "fail")
+        self.assertEqual(by_name(result)["case-facts"].verdict, "fail")
 
     def test_no_named_fact_is_a_skip_not_a_pass(self):
         result = checks.check(make(must_contain=()), "anything at all [1]")
-        self.assertEqual(by_name(result)["fact"].verdict, "skip")
+        self.assertEqual(by_name(result)["case-facts"].verdict, "skip")
 
 
 class SupportTest(unittest.TestCase):

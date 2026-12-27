@@ -27,6 +27,19 @@
 - They are kept and described differently rather than removed: what they answer is whether the
   answer came back to the facts the case was built on, which is a regression question, not a
   correctness one. The README calls them reference checks and says what they compare.
+- `fact` is now `case-facts` and `overlap` is now `answer-overlap`, in the check names and in
+  the claim record (`expected-facts` becomes `case-facts`, same shape). The old names claimed a
+  correctness question; the checks answer a reference question, and the rename is the fix rather
+  than removing the only checks that fire on the demo's central failure.
+- Experiment 3, `support`'s two halves apart: a changed number is caught 166 times out of 166,
+  and a sentence with its meaning flipped is caught 0 times out of 44, because every word of it
+  is in the passage. The number rule earns its place; the coverage floor is a vocabulary test.
+- Experiment 4, the refusal phrase list: 23% of 60 ordinary answers contain one of the 15
+  phrases by accident, and it matched 3 of 5 real refusals, missing the phrasing this agent
+  actually uses. Both halves fail.
+- The research doc ends with which checks survive the same treatment: one exactly (the number
+  rule), three narrowed, one failed, two unmeasured, and the class conclusion that this is a
+  regression harness rather than a correctness oracle.
 - The README states the two findings a user meets first: four of the six checks cannot run on
   conversational traffic at all, and a correction is a weaker label than it looks — 2 of 25
   corrections were factual errors, 7 were the answer addressing the wrong thing, 16 were not

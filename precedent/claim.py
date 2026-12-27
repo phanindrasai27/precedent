@@ -18,7 +18,7 @@ Five claims, one per question a person actually asks:
 
   cases-pass       do the captured failures still fail
   answer-supported is every sentence still in the passage it cites
-  expected-facts   do the answers still contain the facts that make them right
+  case-facts       does each answer still carry the facts this case was recorded with
   refusals-hold    on questions the passages do not answer, does it still say so
   case-classes     what kinds of case this set covers, of the three it knows
 """
@@ -157,10 +157,10 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
                               "reason": "no answer in the set carried a citation to check"})
 
     # 3. do the answers still contain the facts that make them right
-    units = _check_units(claiming, "fact", "facts", not_attempted, "expected-facts", by_id)
+    units = _check_units(claiming, "case-facts", "facts", not_attempted, "case-facts", by_id)
     if units:
         claims.append(gate(
-            "expected-facts", "the facts that make each answer right",
+            "case-facts", "the facts each case was recorded with",
             units, "cases with named facts",
             basis=basis, emitted_by=EMITTER,
             cannot_see=[
@@ -171,7 +171,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
             falsifier="an answer that is wrong in the way the case records and still contains every named fact",
         ))
     else:
-        not_attempted.append({"check": "expected-facts",
+        not_attempted.append({"check": "case-facts",
                               "reason": "no case in the set names a fact that makes its answer right"})
 
     # 4. does it still refuse what the passages do not answer

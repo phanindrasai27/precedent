@@ -52,7 +52,7 @@ class EmitTest(unittest.TestCase):
         # the README promises a red record says what would make it green, in every section
         case = make()
         claims, _ = build([checks.check(case, "Refunds need sign-off before the money moves. [1]")], [case])
-        facts = [c for c in claims if c.id == "expected-facts"][0]
+        facts = [c for c in claims if c.id == "case-facts"][0]
         unit = [u for u in facts.evidence["units"] if not u["passed"]][0]
         self.assertEqual(unit["expected_answer"], case.expected["answer"])
         self.assertEqual(unit["expected_facts"], ["finance"])
@@ -65,7 +65,7 @@ class EmitTest(unittest.TestCase):
             [checks.check(case, "Refunds over 500 need finance sign-off. [1]", ["refunds.md"])],
             [case], exit_code=0)
         ids = [c.id for c in claims]
-        self.assertEqual(ids, ["cases-pass", "answer-supported", "expected-facts", "case-classes"])
+        self.assertEqual(ids, ["cases-pass", "answer-supported", "case-facts", "case-classes"])
         self.assertEqual([c.verdict for c in claims[:3]], ["supported"] * 3)
         # one kind of three is covered, so coverage is unproven, not a pass
         self.assertEqual(claims[3].verdict, "unproven")
