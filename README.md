@@ -29,9 +29,15 @@ question now comes back from a truncated copy of the note: one real sentence, ci
 the one fact that made it right.
 
 ```
-before the fix   0 of 1 cases pass, 0 of 2 named facts    exit 1
-after the fix    1 of 1 cases pass, 2 of 2 named facts    exit 0
+before the fix   1 of 2 cases pass, 0 of 2 named facts    exit 1
+after the fix    2 of 2 cases pass, 2 of 2 named facts    exit 0
 ```
+
+The second case is a control. It is a question the notes do not answer, where refusing is the
+right answer. It passes before the fix and after it, and that is the point: the fix was dedupe,
+and a dedupe that collapsed too much could make the agent answer from the closest note instead
+of refusing. The control is what would have caught that, and the set says it covers 2 of the 3
+kinds of case it knows rather than pretending the third is covered.
 
 The fix is one flag in the demo agent (collapse near-identical notes on ingest). The case
 does not change, which is the point: the failure was captured once, and the same file is what

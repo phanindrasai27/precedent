@@ -1,0 +1,4 @@
+{"role": "system", "content": "Answer from the notes you retrieve. Cite the passage you used as [n]."}
+{"role": "user", "content": "how many days of parental leave do we get?"}
+{"role": "tool", "name": "search", "content": "[{\"id\": \"1\", \"source\": \"deploy-checklist.md\", \"text\": \"Run the tests, then deploy. Roll back if the error rate doubles.\"}, {\"id\": \"2\", \"source\": \"hiring.md\", \"text\": \"Two stages: a work sample, then a conversation with the team.\"}, {\"id\": \"3\", \"source\": \"incident-2025-11.md\", \"text\": \"We paged at 3am. The cause was a bad migration.\"}]"}
+{"role": "assistant", "content": "I cannot find anything in these notes that answers that."}

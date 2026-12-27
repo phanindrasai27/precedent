@@ -27,6 +27,11 @@ case:
 		--expected-from examples/runs/clean.jsonl \
 		--why "answered from a truncated copy of the refunds note" \
 		--gold refunds.md --state $(STATE)
+	$(PY) -m precedent.cli add examples/runs/refusal.jsonl \
+		--expected "I cannot find anything in these notes that answers that." \
+		--class out-of-evidence --must-not-contain "25 days" \
+		--why "a control: nothing in the notes covers parental leave, so the right behaviour is to refuse" \
+		--state $(STATE)
 
 check:
 	$(PY) -m precedent.cli check --state $(STATE) \
