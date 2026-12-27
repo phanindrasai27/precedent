@@ -90,11 +90,19 @@ def bm25(question: str, notes: list) -> list:
     return scored
 
 
-def best_sentence(body: str, question: str) -> tuple:
+def best_sentence(title: str, body: str, question: str) -> tuple:
+    """The sentence that matches the question best, and how many question terms it matched.
+
+    The title counts as part of the note: it is where the subject is usually named, and a body
+    of "Two stages: a work sample, then a conversation with the team." matches only one term of
+    "how many stages are there in hiring?" on its own, so the note that answers the question was
+    refused. The title is counted and never returned, because a title is not a sentence.
+    """
     q = set(T.terms(question))
+    from_title = set(T.terms(title)) & q
     best = None
     for sentence in T.sentences(body):
-        hits = len(set(T.terms(sentence)) & q)
+        hits = len((set(T.terms(sentence)) | from_title) & q)
         if best is None or hits > best[0]:
             best = (hits, sentence)
     return best if best else (0, "")
@@ -109,7 +117,7 @@ def answer(question: str, notes: list, dedupe_first: bool) -> dict:
                          "score": round(score, 3), "text": note["body"]})
     if not passages:
         return {"answer": "I cannot find anything in these notes.", "used": [], "passages": []}
-    hits, sentence = best_sentence(passages[0]["text"], question)
+    hits, sentence = best_sentence(ranked[0][1]["title"], passages[0]["text"], question)
     if hits < 2:
         # nothing in the notes actually addresses the question: say so rather than quote
         # the closest sentence and let it look like an answer

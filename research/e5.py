@@ -82,7 +82,7 @@ def facts_of(answer: str) -> list:
     """The facts a person would name: the numbers, and the names that are not just a capital
     letter at the start of a sentence."""
     out = []
-    for n in T.numbers(answer):
+    for n in T.numbers(answer) + T.word_numbers(answer):
         if n not in out:
             out.append(n)
     for match in T.PROPER.finditer(answer):

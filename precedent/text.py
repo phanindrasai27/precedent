@@ -102,6 +102,21 @@ def supported(sentence: str, passage: str, floor: float = 0.5) -> bool:
     return all(n in passage_text for n in numbers(claim_only))
 
 
+WORD_NUMBERS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+                "eleven", "twelve", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+                "eighty", "ninety", "hundred", "thousand", "million", "billion")
+
+
+def word_numbers(text: str) -> list[str]:
+    """Numbers written as words, which `numbers` cannot see because it looks for digits.
+
+    "one" is left out: it is an article as often as a count, so anchoring on it would put a
+    fact in a case that every answer containing "one page" would pass.
+    """
+    words = re.findall(r"[a-z]+", (text or "").lower())
+    return [w for w in words if w in WORD_NUMBERS]
+
+
 def anchors(expected: str, observed: str) -> list[str]:
     """The facts that make an answer right, taken from the right answer.
 
@@ -114,6 +129,12 @@ def anchors(expected: str, observed: str) -> list[str]:
     for n in numbers(expected):
         if n not in numbers(seen_obs) and n not in out:
             out.append(n)
+    # a count written as a word is a fact too: a policy that says "two stages" is anchored by
+    # "two", and without this a case about a count has nothing to check
+    seen_words = word_numbers(seen_obs)
+    for w in word_numbers(expected):
+        if w not in seen_words and w not in out:
+            out.append(w)
     for w in PROPER.findall(expected or ""):
         if w.lower() in STOP or w.lower() in seen_obs.lower():
             continue

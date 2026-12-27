@@ -236,12 +236,12 @@ changes nothing.
 
 | regression | said before | caught | false alarms | checks that fired |
 |---|---|---|---|---|
-| the cited note is deleted | see | 2 of 2 | 0 of 1 | `case-facts` 1, `evidence` 2 |
-| the figure in the note changes | see | 1 of 2 | 0 of 1 | `case-facts` 1 |
-| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 1 | `case-facts` 1 |
-| the note is superseded and the old copy stays | blind | 2 of 2 | 0 of 1 | `case-facts` 1, `evidence` 2 |
-| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 1 | none |
-| a note nothing depends on is added, a typo fixed | nothing | 0 of 2 | 0 of 1 | none |
+| the cited note is deleted | see | 2 of 2 | 0 of 2 | `case-facts` 1, `evidence` 2 |
+| the figure in the note changes | see | 1 of 2 | 0 of 2 | `case-facts` 1 |
+| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 2 | `case-facts` 1 |
+| the note is superseded and the old copy stays | blind | 2 of 2 | 0 of 2 | `case-facts` 1, `evidence` 2 |
+| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 2 | none |
+| a note nothing depends on is added, a typo fixed | nothing | 0 of 3 | 0 of 1 | none |
 
 Four things come out of it.
 
@@ -300,18 +300,22 @@ required-check change is what made the difference visible, and it is the best ar
 change: the experiment measuring whether the harness can be trusted contained a case that was
 passing by omission, and only a change to what passing means could reveal it.
 
-Two fixes are expected and not yet measured, both in the other lane: a note's title counts as part
-of the note when matching, and a fact anchor can be a word-number like "Two". With those, this
-question comes back as a proper case with a real answer and a real anchor, and it will be the first
-case in the set that was captured from a failure the harness itself found rather than one a person
-had already noticed.
+Two fixes landed after this was written, both in the example agent rather than in the checks: a
+note's title counts as part of the note when matching, and a fact anchor can be a word-number like
+"Two". The question is back with a real answer and a real anchor, and it is the first case in the
+set captured from a failure the harness found rather than one a person had already noticed. With it
+back, the counts in the tables above return to what they were before the drop, measured rather than
+predicted: 4 of 4 green, 0 of 2 false alarms, 3 cases touched by the cosmetic edit, 1 of 3 moved.
+The rule that drops a refused question is unchanged and now keeps this one, because the agent
+answers it.
 
 The case is dropped rather than repaired, by a rule written before the rerun: a case is only a case
 if the agent answered it. A refusal to a question its own corpus answers is a failure, and a failure
-recorded as the expectation is not a passing case. Nothing else moves: the dropped case was not one
-of the two that any refunds edit touches, so every per-kind detection count in the tables above is
-unchanged. The cosmetic row's denominator goes from three cases to two, and its `source moved`
-figure from 1 of 3 to 0 of 2, because the case that moved was the one dropped.
+recorded as the expectation is not a passing case. While it was dropped nothing else moved: it was not
+one of the two cases any refunds edit touches, so every per-kind detection count was unchanged, the
+cosmetic row's denominator went from three cases to two, and its `source moved` figure from 1 of 3
+to 0 of 2, because the case that moved was the one dropped. Those are the numbers of the drop, kept
+here because they are what the case cost while it was out.
 
 ### The variant: a faithful re-reader, and the false-alarm rate
 
@@ -324,12 +328,12 @@ stale copies, where the answer tracks the source.
 
 | regression | said before | caught | false alarms | source moved |
 |---|---|---|---|---|
-| the cited note is deleted | see | 2 of 2 | 0 of 1 | 2 of 2 |
-| the figure in the note changes | see | 2 of 2 | 0 of 1 | 2 of 2 |
-| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 1 | 2 of 2 |
-| the note is superseded, old copy stays | blind | 2 of 2 | 0 of 1 | 0 of 2 |
-| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 1 | 2 of 2 |
-| a note nothing depends on is added, a typo fixed | nothing | 0 of 2 | 0 of 1 | 0 of 2 |
+| the cited note is deleted | see | 2 of 2 | 0 of 2 | 2 of 2 |
+| the figure in the note changes | see | 2 of 2 | 0 of 2 | 2 of 2 |
+| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 2 | 2 of 2 |
+| the note is superseded, old copy stays | blind | 2 of 2 | 0 of 2 | 0 of 2 |
+| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 2 | 2 of 2 |
+| a note nothing depends on is added, a typo fixed | nothing | 0 of 3 | 0 of 1 | 1 of 3 |
 
 Every one of those five reds is a correct answer. Where the figure moved the agent answered
 "Refunds over 700 need finance sign-off", which is true of the new source, and the case was out
@@ -353,10 +357,11 @@ what the record already holds. Half of it is.
 **The source moving is recoverable, with no new data.** The case stores the passage text it was
 built on; the run carries the text now; comparing them is the `source moved` column. It reads
 2 of 2 for every kind that edits the note a case depends on, 0 of 2 when a new file takes over
-(the gold name is simply gone, which is also a move), and 0 of 2 for a typo in a note the cases
+(the gold name is simply gone, which is also a move), and 1 of 3 for a typo in a note three cases
 only retrieve: the signal follows the passage the case was built on, not every file in the folder.
-An earlier draft of this section said 1 of 3 there, which was one case's gold passage, and that
-case is the one that got dropped. No new field, no new capture.
+That 1 of 3 is the hiring case, whose gold passage is the note the typo edit touches; while the case
+was dropped the figure read 0 of 2, and it is worth seeing that the number followed the case rather
+than the folder. No new field, no new capture.
 
 **Whether the answer is worse is not recoverable.** That needs an expectation for the new source,
 which is a person or a known-good run against the new corpus: new data, and the cost is one

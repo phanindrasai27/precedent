@@ -35,11 +35,19 @@ class RegressionTest(unittest.TestCase):
             self.assertEqual(row(self.result, label, "meaning-flipped")["caught"], 0)
 
     def test_a_refused_question_is_dropped_rather_than_counted_as_a_case(self):
-        """A refusal recorded as the expectation passes by construction, so it is not a case."""
+        """A refusal recorded as the expectation passes by construction, so it is not a case.
+
+        Run against a folder with no notes, where the agent refuses every question. The rule is
+        about the agent's answer and not about which corpus it was asked against: the hiring
+        question, which used to be the one this test caught, is answered now that the agent reads
+        the note's title, so the rule keeps it and a case about a count has an anchor.
+        """
+        self.assertTrue(e5.is_refusal("I cannot find anything in these notes that answers that."))
+        self.assertFalse(e5.is_refusal("Two stages: a work sample, then a conversation with the team. [1]"))
+        # and nothing is dropped now: the one question that was is answered
         for c in self.result["corpora"]:
-            self.assertEqual(len(c["dropped"]), 1)
-            self.assertIn("hiring", c["dropped"][0]["question"])
-            self.assertNotIn(c["dropped"][0]["question"], c["baseline"])
+            self.assertEqual(c["dropped"], [])
+            self.assertEqual(c["questions"], len(e5.QUESTIONS))
 
     def test_a_cosmetic_change_raises_no_false_alarm(self):
         for label in ("imported", "notes"):

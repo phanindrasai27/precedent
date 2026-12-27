@@ -49,6 +49,19 @@ class AnchorTest(unittest.TestCase):
         same = "Refunds need finance sign-off."
         self.assertEqual(T.anchors(same, same), [])
 
+    def test_a_count_written_as_a_word_is_an_anchor(self):
+        # A policy that says "two stages" is anchored by "two": without this, a case about a
+        # count has no fact to check and can only be checked by word overlap.
+        self.assertIn("two", T.anchors("Two stages: a work sample, then a conversation. [1]",
+                                       "I cannot find anything in these notes that answers that."))
+        self.assertNotIn("two", T.anchors("Two stages: a work sample.", "Hiring has two stages."))
+
+    def test_one_is_not_an_anchor(self):
+        # "one" is an article as often as a count, so anchoring on it would make a case that
+        # every answer containing "one page" passes.
+        self.assertEqual(T.word_numbers("one page at most"), [])
+        self.assertNotIn("one", T.anchors("Keep it to one page.", "Keep it short."))
+
 
 class OverlapTest(unittest.TestCase):
     def test_a_near_duplicate_answer_still_overlaps(self):
