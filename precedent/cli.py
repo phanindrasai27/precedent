@@ -162,14 +162,13 @@ def cmd_scan(args) -> int:
         payload["proposals"] = [p.as_dict() for p in found["proposals"]]
         print(json.dumps(payload, indent=1))
         return 0
-    print(f"scan  {found['folder']}  {found['files']} transcript(s), "
-          f"{found['total']} proposal(s), {found['high']} high")
+    print(f"scan  {found['folder']}  {found['files']} transcript(s), {found['total']} proposal(s)")
     if not found["proposals"]:
         print("  no correction found. That is not the same as no failure: it means nobody")
         print("  wrote 'no' or 'that is wrong' after an answer in these transcripts.")
     for n, p in enumerate(found["proposals"], 1):
         print()
-        print(f"{n}  {p.confidence:<6}  {p.path}  turn {p.turn}  (line {p.correction_line})")
+        print(f"{n}  {p.path}  turn {p.turn}  (line {p.correction_line})")
         print(f"   asked      {p.question}")
         print(f"   answered   {p.answer}")
         print(f"   corrected  {p.correction!r}")
@@ -180,6 +179,15 @@ def cmd_scan(args) -> int:
             print(f"   next       {p.next_answer}")
         print(f"   capture    {p.command()}")
         print(f"   expected   {p.expected_source}")
+    dropped = found.get("filtered") or {}
+    if any(dropped.values()):
+        parts = []
+        if dropped.get("asked_a_new_question"):
+            parts.append(f"{dropped['asked_a_new_question']} asked a new question")
+        if dropped.get("declined_an_offer"):
+            parts.append(f"{dropped['declined_an_offer']} declined an offer")
+        print()
+        print(f"  {', '.join(parts)}: looked like corrections, not proposed")
     if found["skipped"]:
         print()
         print(f"  {len(found['skipped'])} file(s) could not be read:")

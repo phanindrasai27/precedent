@@ -23,21 +23,57 @@ from pathlib import Path
 from . import text as T
 from .transcript import Turn, Unreadable, read_turns
 
-# marker, confidence, why it matched. Matched against the first dozen words only: a "no"
-# three sentences in is usually not a correction of the answer above it.
+# marker, why it matched. Matched against the first dozen words only: a "no" three
+# sentences in is usually not a correction of the answer above it.
+#
+# There is no confidence field. One was built, measured on a held-out slice of real
+# transcripts, and removed: it ranked the proposals that were wrong as highly as the ones
+# that were right. A field that ranks by nothing teaches the reader to trust a signal that
+# is not there.
 MARKERS = (
-    (r"^\s*(no|nope|nah)\b", "medium", "opens with a no"),
-    (r"\b(that'?s|that is|this is)\s+(not|wrong|incorrect)\b", "high", "says the answer is wrong"),
-    (r"\bnot\s+(what i|right|correct)\b", "high", "says the answer is not right"),
-    (r"\bi\s+(said|meant|asked for|told you)\b", "high", "names what they asked for instead"),
-    (r"\byou\s+(missed|forgot|ignored|got (it|that) wrong)\b", "high", "names something the agent missed"),
-    (r"^\s*(actually|but)\b", "medium", "corrects with an actually or a but"),
-    (r"^\s*(try again|redo|recheck|check again)\b", "medium", "asks for the answer again"),
-    (r"\b(wrong|incorrect|not the (one|rule|number|answer))\b", "medium", "says wrong"),
+    (r"^\s*(no|nope|nah)\b", "opens with a no"),
+    (r"\b(that'?s|that is|this is)\s+(not|wrong|incorrect)\b", "says the answer is wrong"),
+    (r"\bnot\s+(what i|right|correct)\b", "says the answer is not right"),
+    (r"\bi\s+(said|meant|asked for|told you)\b", "names what they asked for instead"),
+    (r"\byou\s+(missed|forgot|ignored|got (it|that) wrong)\b", "names something the agent missed"),
+    (r"^\s*(actually|but)\b", "corrects with an actually or a but"),
+    (r"^\s*(try again|redo|recheck|check again)\b", "asks for the answer again"),
+    (r"\b(wrong|incorrect|not the (one|rule|number|answer))\b", "says wrong"),
 )
 
 MAX_CORRECTION = 400
 FIRST_WORDS = 12
+
+# Words that open a message without saying anything about the answer above it.
+DISCOURSE = ("actually", "but", "and", "so", "ok", "okay", "well", "hmm", "also", "now")
+
+# A question put to the agent. A message that opens this way is asking something new, not
+# correcting what came back, even when it opens with "actually".
+QUESTION_OPENERS = ("can you", "can u", "could you", "do you", "do u", "did you", "would you",
+                    "will you", "are you", "r u", "have you", "is it", "is there", "are there",
+                    "what is", "what are", "what's", "how do", "how can", "how much", "how many",
+                    "why is", "why do", "when is", "when do", "where is", "which")
+
+# An answer that offers to do something. A short reply to an offer is a decision about the
+# offer, not a correction of an answer.
+OFFERS = ("want me to", "shall i", "should i", "would you like", "do you want me", "want me to")
+
+
+def _opens_a_question(text: str) -> bool:
+    words = re.sub(r"[^\w\s']", " ", text.lower()).split()
+    if words and words[0] in DISCOURSE:
+        words = words[1:]
+    head = " ".join(words[:4])
+    return any(head.startswith(opener) for opener in QUESTION_OPENERS)
+
+
+def _offers(answer: str) -> bool:
+    low = (answer or "").lower().rstrip()
+    return low.endswith("?") or any(offer in low for offer in OFFERS)
+
+
+def _declines_an_offer(text: str, answer: str) -> bool:
+    return _offers(answer) and len(text.split()) <= 8 and not _facts(text)
 
 
 @dataclass
@@ -48,7 +84,6 @@ class Proposal:
     answer: str
     correction: str
     marker: str
-    confidence: str
     added: list = field(default_factory=list)
     facts: list = field(default_factory=list)
     next_answer: str = ""
@@ -74,7 +109,7 @@ class Proposal:
 
     def command(self) -> str:
         parts = ["precedent", "add", self.path, "--turn", str(self.turn),
-                 "--expected", self.expected,
+                 "--expected", " ".join(self.expected.split()),
                  "--why", f"{self.marker}; the person corrected it at line {self.correction_line}"]
         for fact in self.facts:
             parts += ["--must-contain", fact]
@@ -86,21 +121,30 @@ class Proposal:
         return d
 
 
-def _match(correction: str) -> tuple:
+def _match(correction: str) -> str:
     head = " ".join(correction.split()[:FIRST_WORDS]).lower()
-    for pattern, confidence, why in MARKERS:
+    for pattern, why in MARKERS:
         if re.search(pattern, head, re.I):
-            return why, confidence
-    return "", ""
+            return why
+    return ""
 
 
 def _facts(correction: str) -> list:
-    """The facts a correction supplies: numbers first, then names. Not every word."""
+    """The facts a correction supplies: numbers first, then names. Not every word.
+
+    A capital letter at the start of a sentence is grammar, not a name: "Nah we are not
+    interested" is not a correction that supplies the fact "Nah".
+    """
     out = []
     for n in T.numbers(correction):
         if n not in out:
             out.append(n)
-    for w in T.PROPER.findall(correction):
+    for match in T.PROPER.finditer(correction):
+        start = match.start()
+        before = correction[:start].rstrip()
+        if not before or before[-1] in ".!?\n":
+            continue
+        w = match.group(0)
         if w not in out and w.lower() not in T.STOP:
             out.append(w)
     return out[:4]
@@ -111,9 +155,10 @@ def proposals_in(path: str) -> tuple:
     try:
         _, turns, _, _ = read_turns(path)
     except Unreadable as exc:
-        return [], str(exc)
+        return [], str(exc), {"declined_an_offer": 0, "asked_a_new_question": 0}
 
     users = [i for i, t in enumerate(turns) if t.role == "user" and t.text.strip()]
+    filtered = {"declined_an_offer": 0, "asked_a_new_question": 0}
     out = []
     for index in users:
         correction = turns[index].text.strip()
@@ -121,8 +166,14 @@ def proposals_in(path: str) -> tuple:
             continue
         if index == 0 or turns[index - 1].role != "assistant":
             continue
-        marker, confidence = _match(correction)
+        marker = _match(correction)
         if not marker:
+            continue
+        if _declines_an_offer(correction, turns[index - 1].text):
+            filtered["declined_an_offer"] += 1
+            continue
+        if _opens_a_question(correction):
+            filtered["asked_a_new_question"] += 1
             continue
         question_at = None
         for j in range(index - 1, -1, -1):
@@ -139,18 +190,14 @@ def proposals_in(path: str) -> tuple:
                 break
         added = [t for t in dict.fromkeys(T.terms(correction)) if t not in T.term_set(answer)][:6]
         facts = _facts(correction)
-        if facts:
-            # a correction that supplies a number or a name is not a bare "no": it says what
-            # the answer should have been, so it is not the ambiguous kind
-            confidence = "high"
         out.append(Proposal(
             path=path, turn=users.index(question_at) + 1,
             question=turns[question_at].text.strip(), answer=answer,
-            correction=correction, marker=marker, confidence=confidence, added=added,
+            correction=correction, marker=marker, added=added,
             facts=facts, next_answer=nxt,
             answer_line=turns[index - 1].line, correction_line=turns[index].line,
         ))
-    return out, ""
+    return out, "", filtered
 
 
 def _transcripts(folder: Path) -> list:
@@ -167,19 +214,21 @@ def scan(folder: str, limit: int = 20) -> dict:
     if not root.exists():
         raise Unreadable(f"{folder}: no such file or folder")
     found, skipped = [], []
+    filtered = {"declined_an_offer": 0, "asked_a_new_question": 0}
     files = _transcripts(root)
     for path in files:
-        got, reason = proposals_in(str(path))
+        got, reason, dropped = proposals_in(str(path))
         found.extend(got)
+        for key, count in dropped.items():
+            filtered[key] += count
         if reason:
             skipped.append({"path": str(path), "reason": reason})
-    order = {"high": 0, "medium": 1}
-    found.sort(key=lambda p: (order.get(p.confidence, 2), -len(p.facts), -len(p.added)))
+    found.sort(key=lambda p: (p.path, p.turn))
     return {
         "folder": folder,
         "files": len(files),
         "proposals": found[:limit],
         "total": len(found),
-        "high": sum(1 for p in found if p.confidence == "high"),
+        "filtered": filtered,
         "skipped": skipped,
     }

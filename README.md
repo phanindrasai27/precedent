@@ -31,9 +31,9 @@ own words, at the moment they noticed.
 
 ```
 $ precedent scan examples/scan
-scan  examples/scan  3 transcript(s), 1 proposal(s), 1 high
+scan  examples/scan  3 transcript(s), 1 proposal(s)
 
-1  high    examples/scan/session-01.jsonl  turn 1  (line 5)
+1  examples/scan/session-01.jsonl  turn 1  (line 5)
    asked      who has to sign off on a refund before the money moves?
    answered   Refunds need sign-off before the money moves. [1]
    corrected  'no, over 500 it is finance sign-off'
@@ -54,6 +54,33 @@ Three things it does deliberately:
   used and labelled a fragment.
 
 `--turn` works on `add` too, for any transcript with more than one exchange.
+
+### What the markers are worth
+
+Measured on 454 real user turns from one person's conversations with an agent, split by date
+before anything was changed: 1 to 14 December to tune, 15 to 22 December held out and not
+looked at until the tuning was finished.
+
+| | proposals | right | precision |
+|---|---|---|---|
+| tune, before any change | 21 | 16 | 76.2% |
+| tune, after | 17 | 15 | 88.2% |
+| held out, before | 8 | 6 | 75.0% |
+| held out, after | 8 | 6 | 75.0% |
+
+The held-out number did not move. Neither rule fired once on that slice, so the change is
+unproven there rather than validated: 12 points on the slice it was designed on, nothing on
+the slice it was not. The rules are kept because they encode a real distinction (a question
+put to the agent is not a correction, and a short reply to an offer is a decision), and they
+cost nothing measured, not because they were shown to help.
+
+The misses that remain are two kinds: a change of plan that opens with "actually", and a
+follow-up question about the same subject. Both need to know whether the message refers back
+to the answer, which these markers cannot do.
+
+There is no confidence field. One was built and removed: on the held-out slice the single
+highest-ranked proposal was wrong. A field that ranks by nothing teaches the reader to trust
+a signal that is not there.
 
 ## The demo, with its numbers
 

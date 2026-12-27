@@ -63,13 +63,38 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(proposal.expected, "no, it is finance")
         self.assertIn("fragment", proposal.expected_source)
 
-    def test_a_correction_that_supplies_a_fact_is_high_confidence(self):
+    def test_there_is_no_confidence_field_to_mistake_for_a_signal(self):
         path = write(self.dir, "s.jsonl", session("no, over 500 it is finance sign-off"))
-        self.assertEqual(scan.scan(path)["proposals"][0].confidence, "high")
+        proposal = scan.scan(path)["proposals"][0]
+        self.assertFalse(hasattr(proposal, "confidence"))
+        self.assertNotIn("confidence", proposal.as_dict())
 
-    def test_a_bare_no_with_no_fact_is_medium(self):
-        path = write(self.dir, "s.jsonl", session("no, try that again properly"))
-        self.assertEqual(scan.scan(path)["proposals"][0].confidence, "medium")
+    def test_a_question_put_to_the_agent_is_not_a_correction(self):
+        path = write(self.dir, "s.jsonl", session("Actually can you book train tickets for me?"))
+        found = scan.scan(path)
+        self.assertEqual(found["total"], 0)
+        self.assertEqual(found["filtered"]["asked_a_new_question"], 1)
+
+    def test_a_short_reply_to_an_offer_is_a_decision_not_a_correction(self):
+        rows = session("nah we are not interested in that")
+        rows[2]["content"] = "The jazz fest is tonight. Want me to sort out how to get there?"
+        path = write(self.dir, "s.jsonl", rows)
+        found = scan.scan(path)
+        self.assertEqual(found["total"], 0)
+        self.assertEqual(found["filtered"]["declined_an_offer"], 1)
+
+    def test_a_capital_at_the_start_of_a_sentence_is_not_a_fact(self):
+        path = write(self.dir, "s.jsonl", session("Nah we are not interested in this"))
+        self.assertEqual(scan._facts("Nah we are not interested in this"), [])
+        self.assertEqual(scan._facts("the number is 500"), ["500"])
+        self.assertEqual(scan._facts("ask Ballari about it"), ["Ballari"])
+
+    def test_what_the_rules_dropped_is_counted_not_hidden(self):
+        write(self.dir, "a.jsonl", session("Actually can you book train tickets for me?"))
+        write(self.dir, "b.jsonl", session("no, over 500 it is finance sign-off"))
+        found = scan.scan(str(self.dir))
+        self.assertEqual(found["total"], 1)
+        self.assertEqual(sum(found["filtered"].values()), 1)
 
     def test_it_says_what_the_correction_adds(self):
         path = write(self.dir, "s.jsonl", session("no, over 500 it is finance sign-off"))

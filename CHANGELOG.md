@@ -8,6 +8,11 @@
   expected answer is the agent's own answer after the correction, or the correction itself
   when there is nothing after it.
 - `add --turn N` freezes any exchange in a transcript, not only the last.
+- Measured on 454 real user turns split by date: 76.2% of proposals were corrections before
+  the two structural rules, 88.2% after, and 75.0% on the held-out slice both times. The
+  held-out number did not move, so the rules are recorded as unproven rather than validated.
+- A confidence field was built, measured and removed: on the held-out slice its highest
+  ranked proposal was wrong.
 - The demo captures a second case, a refusal control, so the set covers 2 of the 3 kinds of
   case it knows rather than claiming a coverage it does not have.
 
