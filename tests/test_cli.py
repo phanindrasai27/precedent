@@ -85,7 +85,7 @@ class CliTest(unittest.TestCase):
         self.assertIn("Why it is red, and what would make it green", text)
         self.assertIn("finance", text)
         payload = json.loads((folder / "claims.json").read_text(encoding="utf-8"))
-        self.assertEqual(payload["format"], "basis/1")
+        self.assertEqual(payload["format"], "basis/2")
 
     def test_a_case_needs_a_right_answer(self):
         self.assertEqual(cli.main(["add", str(self.run_path), "--state", self.state]), 2)

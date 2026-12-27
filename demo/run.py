@@ -95,6 +95,7 @@ def main() -> int:
 
     code, text = run(["-m", "precedent.cli", "claim", "--state", str(STATE)])
     say("precedent claim", code, text)
+    red_claim = code
 
     # 4. the fix, and the same case against the fixed agent
     fixed = (f"{sys.executable} examples/notes_agent.py --notes examples/imported "
@@ -105,6 +106,7 @@ def main() -> int:
 
     code, text = run(["-m", "precedent.cli", "claim", "--state", str(STATE)])
     say("precedent claim", code, text)
+    green_claim = code
 
     log.append("Two cases, not one. The second is a control: a question the notes do not answer,")
     log.append("where the right answer is a refusal. It passes before the fix and after it, which")
@@ -118,13 +120,19 @@ def main() -> int:
     log.append("sentence really is in the passage it cites. That is the difference between")
     log.append("'supported by its evidence' and 'right'.")
     log.append("")
-    log.append(f"before the fix: exit {red}    after the fix: exit {green}")
+    log.append(f"check   before the fix: exit {red}    after: exit {green}")
+    log.append(f"claim   before the fix: exit {red_claim}    after: exit {green_claim}")
+    log.append("")
+    log.append("The claim still exits 3 after the fix, and that is not a failure: it means the")
+    log.append("set is incomplete. Every gate passes, and the coverage claim says 2 of the 3")
+    log.append("kinds of case this tool defines, so the set does not get to call itself")
+    log.append("complete. The missing kind is a named, unproven claim rather than a green line.")
     log.append(f"claim: {OUT / 'state' / 'claim' / 'claim.md'}")
 
     transcript = "\n".join(log) + "\n"
     (OUT / "transcript.txt").write_text(transcript, encoding="utf-8")
     print(transcript)
-    return 0 if (red == 1 and green == 0) else 1
+    return 0 if (red == 1 and green == 0 and red_claim == 1 and green_claim == 3) else 1
 
 
 if __name__ == "__main__":

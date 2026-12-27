@@ -46,7 +46,9 @@ check-broken:
 		--agent "$(PY) examples/notes_agent.py --notes examples/imported --json"
 
 claim:
-	$(PY) -m precedent.cli claim --state $(STATE)
+	@$(PY) -m precedent.cli claim --state $(STATE) || case $$? in \
+		3) echo "  incomplete: the gap is named above, and that is not a build failure";; \
+		*) exit 1;; esac
 
 clean:
 	rm -rf $(STATE) demo/out

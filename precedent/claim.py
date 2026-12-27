@@ -1,10 +1,18 @@
 """Emit the case results as claims in the family's shared record.
 
-The record is not invented here. It is the `basis/1` contract the other lane defined, kept
-verbatim under `vendor/basis/record.py`, and every claim below is validated by it before it
-is written. If a claim breaks a rule (a measured claim with no exit code, a supported claim
-over nothing, a claim that cannot say what it cannot see) this module raises instead of
-writing it.
+The record is not invented here. It is the `basis/2` contract the other lane defined, kept
+verbatim under `precedent/_vendor/basis/record.py`, and every claim below is validated by it
+before it is written. If a claim breaks a rule (a measured claim with no exit code, a
+supported claim over nothing, a gate over part of its units printed as a pass, a claim that
+cannot say what it cannot see) this module raises instead of writing it.
+
+Two things basis/2 made explicit and this emitter now has to get right:
+
+  mode      a `gate` asserts every unit passes, so partial coverage is unproven, never
+            supported; a `finding` reports a rate, where partial coverage is the result
+  gaps      a check this emitter knows about and cannot run is written to `not_attempted`
+            with a reason, instead of being dropped. A claim that is never written leaves no
+            trace, which is how a conditional emitter turns an unproven into an invisible.
 
 Five claims, one per question a person actually asks:
 
@@ -25,174 +33,204 @@ try:  # the shared contract, if the `basis` package is installed alongside this 
                               read as read_claims)
 except ImportError:  # otherwise the copy kept here, which is the same file
     from ._vendor.basis.record import (Claim, InvalidClaim, dump as dump_claims,  # noqa: F401
-                                       read as read_claims)
+                                       load as load_claims, read as read_claims)
+from ._vendor.basis.units import completeness, gate
+from .case import CLASSES
 
 read = read_claims  # the set-level reading, re-exported for callers
 
 EMITTER = "precedent.claim"
+
+read = read_claims   # the set-level reading, re-exported for callers
+load = load_claims   # (claims, not_attempted) from a file
 
 
 def _basis_line(command: str, exit_code: int) -> str:
     return f"{command}; exit {exit_code}"
 
 
-def build(results: list, cases: list, command: str, exit_code: int) -> list:
-    by_id = {c.id: c for c in cases}
-    total = len(results)
-    passed = sum(1 for r in results if r.verdict == "pass")
-    failed = [r for r in results if r.verdict == "fail"]
-    unproven = [r for r in results if r.verdict == "unproven"]
+def _unit(result) -> dict:
+    """One case as one unit of a gate, carrying the evidence behind its pass or fail."""
+    failing = result.failing()
+    if failing:
+        evidence = "; ".join(f"{c.name}: {c.detail}" for c in failing)
+    else:
+        ran = [f"{c.name} {c.verdict}" for c in result.checks if c.verdict != "skip"]
+        evidence = f"checks that ran: {', '.join(ran) or 'none'}"
+    return {"id": result.case_id, "passed": result.verdict == "pass",
+            "evidence": evidence, "class": result.klass, "answer": result.answer,
+            "checks": [{"check": c.name, "verdict": c.verdict, "detail": c.detail}
+                       for c in result.checks]}
 
-    failing = []
-    for r in failed:
-        case = by_id.get(r.case_id)
-        failing.append({
-            "case": r.case_id,
-            "class": r.klass,
-            "why": (case.why if case else ""),
-            "answer": r.answer,
-            "checks": [{"check": c.name, "detail": c.detail}
-                       for c in r.failing()],
-            "expected_facts": (case.expected.get("must_contain") if case else []),
-            "expected_answer": (case.expected.get("answer") if case else ""),
-            "case_file": f".precedent/cases/{r.case_id}.json",
+
+def _check_units(results, check_name, unit_name, not_attempted, claim_id):
+    """One unit per case whose named check actually ran; skipped cases are declared, not dropped."""
+    units = []
+    for r in results:
+        check = next((c for c in r.checks if c.name == check_name), None)
+        if check is None or check.verdict == "skip":
+            not_attempted.append({
+                "check": f"{claim_id}:{r.case_id}",
+                "reason": (check.detail if check else "the check did not run"),
+            })
+            continue
+        units.append({
+            "id": r.case_id, "passed": check.verdict == "pass",
+            "evidence": (f"{check.n} of {check.of} {check.unit}: {check.detail}"),
+            "class": r.klass, "answer": r.answer,
         })
+    return units
 
-    claims = []
 
-    claims.append(Claim(
-        id="cases-pass",
-        subject=f"the captured case set ({total} case{'s' if total != 1 else ''})",
-        claim=(f"every captured failure is still caught: {passed} of {total} cases pass"
-               + (f", {len(failed)} fail" if failed else "")
-               + (f", {len(unproven)} could not be checked" if unproven else "")),
-        verdict="refuted" if failed else ("supported" if passed else "unproven"),
-        kind="measured",
-        basis=_basis_line(command, exit_code),
-        emitted_by=EMITTER,
-        coverage={"n": passed, "of": total, "unit": "cases"},
-        cannot_see=[
-            "whether the captured case is the only thing this agent gets wrong: a case set is a memory of failures, not a measure of the agent",
-            "whether the agent is right about anything not in the set",
-            "whether the expected answer is correct; it came from a run or a person, and this tool never judges it",
-        ],
-        falsifier="a case that passed here and fails when the same input is run by hand",
-        evidence={"failing": failing, "unproven": [r.case_id for r in unproven],
-                  "command": command},
-    ))
+def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
+    """(claims, not_attempted) for one run of the case set."""
+    by_id = {c.id: c for c in cases}
+    claims: list = []
+    not_attempted: list = []
+    basis = _basis_line(command, exit_code)
 
-    support_n = sum(c.n for r in results for c in r.checks if c.name == "support" and c.verdict != "skip")
-    support_of = sum(c.of for r in results for c in r.checks if c.name == "support" and c.verdict != "skip")
-    support_bad = [{"case": r.case_id, "sentence": c.sentence, "detail": c.detail}
-                   for r in results for c in r.checks if c.name == "support" and c.verdict == "fail"]
-    claims.append(Claim(
-        id="answer-supported",
-        subject="the answers the agent produced for the case set",
-        claim=(f"every sentence of every answer is in the passage it cites ({support_n} of "
-               f"{support_of} sentences)"),
-        verdict="refuted" if support_bad else ("supported" if support_of else "unproven"),
-        kind="measured",
-        basis=_basis_line(command, exit_code),
-        emitted_by=EMITTER,
-        coverage={"n": support_n, "of": support_of, "unit": "sentences"},
-        cannot_see=[
-            "whether the passage is the text at the cited lines; that is a different check (basis/citation) on a different object",
-            "an answer with no citations at all: nothing in it can be tied to a passage, so it is counted here as zero sentences, not as wrong",
-            "whether the cited passage is the passage that answers the question",
-        ],
-        falsifier="a sentence whose words are not mostly in the passage it cites, or whose number is not in it",
-        evidence={"unsupported": support_bad},
-    ))
+    # 1. does every captured failure still fail
+    units = []
+    for r in results:
+        if r.verdict == "unproven":
+            not_attempted.append({
+                "check": f"cases-pass:{r.case_id}",
+                "reason": r.error or "nothing in this case could be checked",
+            })
+            continue
+        unit = _unit(r)
+        case = by_id.get(r.case_id)
+        if case is not None:
+            unit["why"] = case.why
+            unit["expected_facts"] = case.expected.get("must_contain") or []
+            unit["expected_answer"] = case.expected.get("answer") or ""
+            unit["case_file"] = f".precedent/cases/{r.case_id}.json"
+        units.append(unit)
+    if units:
+        claims.append(gate(
+            "cases-pass", f"the captured case set ({len(units)} case{'s' if len(units) != 1 else ''})",
+            units, "cases", basis=basis, emitted_by=EMITTER,
+            cannot_see=[
+                "whether the captured case is the only thing this agent gets wrong: a case set is a memory of failures, not a measure of the agent",
+                "whether the agent is right about anything not in the set",
+                "whether the expected answer is correct; it came from a run or a person, and this tool never judges it",
+            ],
+            falsifier="a case that passed here and fails when the same input is run by hand",
+            evidence={"command": command},
+        ))
+    else:
+        not_attempted.append({"check": "cases-pass", "reason": "no case in the set could be checked"})
 
-    fact_n = sum(c.n for r in results for c in r.checks if c.name == "fact" and c.verdict != "skip")
-    fact_of = sum(c.of for r in results for c in r.checks if c.name == "fact" and c.verdict != "skip")
-    fact_bad = [{"case": r.case_id, "detail": c.detail}
-                for r in results for c in r.checks if c.name == "fact" and c.verdict == "fail"]
-    claims.append(Claim(
-        id="expected-facts",
-        subject="the facts that make each answer right",
-        claim=(f"every answer contains the facts that make it right ({fact_n} of {fact_of} "
-               f"named facts)"),
-        verdict="refuted" if fact_bad else ("supported" if fact_of else "unproven"),
-        kind="measured",
-        basis=_basis_line(command, exit_code),
-        emitted_by=EMITTER,
-        coverage={"n": fact_n, "of": fact_of, "unit": "named facts"},
-        cannot_see=[
-            "an answer that contains the right fact and is still wrong about something else",
-            "a fact written differently: these are strings, not meanings, which is why a case says which strings it checks",
-        ],
-        falsifier="an answer that is wrong in the way the case records and still contains every named fact",
-        evidence={"missing": fact_bad},
-    ))
+    # 2. is every sentence still in the passage it cites
+    units = _check_units(results, "support", "sentences", not_attempted, "answer-supported")
+    if units:
+        claims.append(gate(
+            "answer-supported", "the answers the agent produced for the case set",
+            units, "cited cases",
+            basis=basis, emitted_by=EMITTER,
+            cannot_see=[
+                "whether the passage is the text at the cited lines; that is a different check (basis/citation) on a different object",
+                "an answer with no citations at all: nothing in it can be tied to a passage, and that case is declared unattempted rather than counted as wrong",
+                "whether the cited passage is the passage that answers the question",
+            ],
+            falsifier="a sentence whose words are not mostly in the passage it cites, or whose number is not in it",
+        ))
+    else:
+        not_attempted.append({"check": "answer-supported",
+                              "reason": "no answer in the set carried a citation to check"})
 
+    # 3. do the answers still contain the facts that make them right
+    units = _check_units(results, "fact", "facts", not_attempted, "expected-facts")
+    if units:
+        claims.append(gate(
+            "expected-facts", "the facts that make each answer right",
+            units, "cases with named facts",
+            basis=basis, emitted_by=EMITTER,
+            cannot_see=[
+                "an answer that contains the right fact and is still wrong about something else",
+                "a fact written differently: these are strings, not meanings, which is why a case says which strings it checks",
+            ],
+            falsifier="an answer that is wrong in the way the case records and still contains every named fact",
+        ))
+    else:
+        not_attempted.append({"check": "expected-facts",
+                              "reason": "no case in the set names a fact that makes its answer right"})
+
+    # 4. does it still refuse what the passages do not answer
     out_cases = [r for r in results if r.klass == "out-of-evidence"]
-    refused = sum(1 for r in out_cases if any(c.name == "refusal" and c.verdict == "pass" for c in r.checks))
-    # Only emitted when the set has such a case. A claim over zero cases is unproven, and an
-    # unproven claim holds the whole set back; the gap is stated in case-classes instead.
-    if out_cases:
-        claims.append(Claim(
-            id="refusals-hold",
-            subject="questions the passages do not answer",
-            claim=(f"the agent says it cannot answer what the passages do not answer "
-                   f"({refused} of {len(out_cases)} out-of-evidence cases)"),
-            verdict="refuted" if refused < len(out_cases) else "supported",
-            kind="measured",
-            basis=_basis_line(command, exit_code),
-            emitted_by=EMITTER,
-            coverage={"n": refused, "of": len(out_cases), "unit": "out-of-evidence cases"},
+    units = _check_units(out_cases, "refusal", "cases", not_attempted, "refusals-hold")
+    if units:
+        claims.append(gate(
+            "refusals-hold", "questions the passages do not answer",
+            units, "out-of-evidence cases",
+            basis=basis, emitted_by=EMITTER,
             cannot_see=[
                 "a question the corpus does not answer that the agent answers correctly from somewhere else, which this would call a failure",
                 "whether the refusal is useful to a reader",
             ],
             falsifier="an out-of-evidence case answered with a fact the passages do not contain",
-            evidence={"cases": [r.case_id for r in out_cases]},
         ))
+    elif not out_cases:
+        not_attempted.append({
+            "check": "refusals-hold",
+            "reason": "the case set has no out-of-evidence case, so nothing asked whether the "
+                      "agent refuses what its passages do not answer",
+        })
 
-    kinds = sorted({c.klass for c in cases})
-    missing = [k for k in ("in-evidence", "out-of-evidence", "near-miss") if k not in kinds]
-    claims.append(Claim(
-        id="case-classes",
-        subject="what the case set covers",
-        claim=(f"the case set covers {len(kinds)} of 3 kinds of failure ({', '.join(kinds) or 'none'})"
-               + (f"; not covered: {', '.join(missing)}" if missing else "")),
-        verdict="supported",
-        kind="artifact",
-        basis=f"the case files in .precedent/cases (read at emit time)",
+    # 5. what the set covers, with the denominator taken from the definition in case.py
+    # one entry per case, not pre-deduped: completeness() dedupes and records what it did
+    kinds = [c.klass for c in cases]
+    claims.append(completeness(
+        "case-classes", "the case set against the kinds of failure this tool defines",
+        kinds, CLASSES, "precedent/case.py",
+        unit="case kinds", basis="the case files in .precedent/cases (read at emit time)",
         emitted_by=EMITTER,
-        coverage={"n": len(kinds), "of": 3, "unit": "case kinds"},
         cannot_see=[
+            "whether three kinds is the right taxonomy, or whether the failures that matter are the ones between them",
             "whether any single kind has enough cases to be a rate rather than an anecdote",
-            "a failure kind nobody has captured yet",
         ],
-        falsifier="a case set that covers all three kinds and still misses a failure the agent makes",
-        evidence={"classes": kinds, "cases": [c.id for c in cases]},
+        falsifier="a failure the agent makes that none of the defined kinds describes",
+        evidence={"cases": [c.id for c in cases]},
     ))
-    return [c.validate() for c in claims]
+    return [c.validate() for c in claims], not_attempted
 
 
-def write(claims, out_dir: Path) -> dict:
+def write(claims, not_attempted, out_dir) -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / "claims.json"
-    dump_claims(claims, json_path)
-    reading = read_claims(claims)
-    (out_dir / "claim.md").write_text(render_markdown(claims, reading), encoding="utf-8")
+    dump_claims(claims, json_path, not_attempted)
+    reading = read_claims(claims, not_attempted)
+    (out_dir / "claim.md").write_text(render_markdown(claims, not_attempted, reading), encoding="utf-8")
     return {"json": str(json_path), "markdown": str(out_dir / "claim.md"), "reading": reading}
 
 
-def render_markdown(claims, reading: dict) -> str:
+def _failing_units(claim) -> list:
+    return [u for u in (claim.evidence or {}).get("units", []) if not u.get("passed")]
+
+
+def render_markdown(claims, not_attempted, reading: dict) -> str:
     lines = ["# Claim", ""]
-    verdict = "holds" if reading["holds"] else "does not hold"
-    lines.append(f"The set {verdict}: {reading['counts']['supported']} supported, "
+    lines.append(f"The set is **{reading['state']}**: {reading['counts']['supported']} supported, "
                  f"{reading['counts']['refuted']} refuted, {reading['counts']['unproven']} unproven. "
                  f"Exit {reading['exit']}.")
+    reasons = [r for r in reading["why_incomplete"] if isinstance(r, str) and r]
+    if reasons:
+        lines.append("")
+        lines.append("Not proven:")
+        for reason in reasons:
+            lines.append(f"- {reason}")
     lines.append("")
-    lines.append("| verdict | claim | coverage | what it rests on |")
-    lines.append("|---|---|---|---|")
+    lines.append("| verdict | mode | claim | coverage | what it rests on |")
+    lines.append("|---|---|---|---|---|")
     for c in claims:
         cov = f"{c.coverage['n']}/{c.coverage['of']} {c.coverage['unit']}"
-        lines.append(f"| {c.verdict} | {c.claim} | {cov} | {c.basis} |")
+        lines.append(f"| {c.verdict} | {c.mode} | {c.claim} | {cov} | {c.basis} |")
+    if not_attempted:
+        lines.append("")
+        lines.append("Not attempted, and named rather than dropped:")
+        for item in not_attempted:
+            lines.append(f"- `{item['check']}`: {item['reason']}")
     lines.append("")
 
     for c in claims:
@@ -200,28 +238,33 @@ def render_markdown(claims, reading: dict) -> str:
         lines.append("")
         lines.append(c.claim)
         lines.append("")
+        lines.append(f"- mode: {c.mode}")
         lines.append(f"- basis: {c.basis}")
         lines.append(f"- coverage: {c.coverage['n']} of {c.coverage['of']} {c.coverage['unit']}")
         lines.append(f"- cannot see: {'; '.join(c.cannot_see)}")
         lines.append(f"- what would change it: {c.falsifier}")
-        failing = (c.evidence or {}).get("failing") or []
+        failing = _failing_units(c)
         if failing:
             lines.append("")
             lines.append("Why it is red, and what would make it green:")
             lines.append("")
-            for f in failing:
-                lines.append(f"- case `{f['case']}` ({f['class']}) in `{f['case_file']}`")
-                if f.get("why"):
-                    lines.append(f"  - recorded as: {f['why']}")
-                for chk in f["checks"]:
-                    lines.append(f"  - failed check `{chk['check']}`: {chk['detail']}")
-                if f.get("expected_facts"):
+            for u in failing:
+                lines.append(f"- case `{u['id']}` ({u.get('class', '')})"
+                             + (f" in `{u['case_file']}`" if u.get("case_file") else ""))
+                if u.get("why"):
+                    lines.append(f"  - recorded as: {u['why']}")
+                for chk in u.get("checks", []):
+                    if chk.get("verdict") == "fail":
+                        lines.append(f"  - failed check `{chk['check']}`: {chk['detail']}")
+                if u.get("evidence") and not u.get("checks"):
+                    lines.append(f"  - {u['evidence']}")
+                if u.get("expected_facts"):
                     lines.append(f"  - it is green when the answer contains: "
-                                 f"{', '.join(repr(x) for x in f['expected_facts'])}")
-                if f.get("expected_answer"):
-                    lines.append(f"  - the right answer, as captured: {f['expected_answer']}")
-                if f.get("answer"):
-                    lines.append(f"  - what it answered: {f['answer']}")
+                                 f"{', '.join(repr(x) for x in u['expected_facts'])}")
+                if u.get("expected_answer"):
+                    lines.append(f"  - the right answer, as captured: {u['expected_answer']}")
+                if u.get("answer"):
+                    lines.append(f"  - what it answered: {u['answer']}")
         lines.append("")
     lines.append("## What this set cannot see")
     lines.append("")
@@ -229,7 +272,3 @@ def render_markdown(claims, reading: dict) -> str:
         lines.append(f"- {item}")
     lines.append("")
     return "\n".join(lines)
-
-
-def load(path) -> list:
-    return [Claim(**c) for c in json.loads(Path(path).read_text(encoding="utf-8"))["claims"]]

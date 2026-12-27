@@ -90,9 +90,15 @@ question now comes back from a truncated copy of the note: one real sentence, ci
 the one fact that made it right.
 
 ```
-before the fix   1 of 2 cases pass, 0 of 2 named facts    exit 1
-after the fix    2 of 2 cases pass, 2 of 2 named facts    exit 0
+                       check   claim
+before the fix         exit 1  exit 1   1 of 2 cases pass, 0 of 2 named facts
+after the fix          exit 0  exit 3   2 of 2 cases pass, 2 of 2 named facts
 ```
+
+The claim still exits 3 after the fix. That is not a failure: the set is incomplete, because
+it covers two of the three kinds of case this tool defines, and a set does not get to call
+itself complete while a kind is missing. The missing kind is a named, unproven claim rather
+than a green line.
 
 The second case is a control. It is a question the notes do not answer, where refusing is the
 right answer. It passes before the fix and after it, and that is the point: the fix was dedupe,
@@ -143,23 +149,36 @@ sentence this calls supported is one that app would call supported too.
 
 ## The claim record
 
-`precedent claim` writes the result as claims in the `basis/1` record the rest of this family
-already speaks, and validates every one against its rules before writing. Four claims, plus a
-fifth when the set has out-of-evidence cases:
+`precedent claim` writes the result as claims in the `basis/2` record the rest of this family
+speaks, and validates every one against its rules before writing. Five claims, each with a
+`mode`:
 
-```
-cases-pass         do the captured failures still fail
-answer-supported   is every sentence still in the passage it cites
-expected-facts     do the answers still contain the facts that make them right
-refusals-hold      on questions the passages do not answer, does it still say so
-case-classes       what the set covers, of the three kinds it knows
-```
+| claim | mode | what it says |
+|---|---|---|
+| `cases-pass` | gate | every captured failure still fails |
+| `answer-supported` | gate | every cited sentence is still in the passage it cites |
+| `expected-facts` | gate | every answer still contains the facts that make it right |
+| `refusals-hold` | gate | on questions the passages do not answer, it still refuses |
+| `case-classes` | gate, completeness | how many of the three kinds of case the set covers |
+
+Two things the record made explicit and this emitter has to get right:
+
+- **a gate is not a rate.** A gate asserts that every unit passes, so a gate over part of its
+  units is `unproven`, never `supported`. The coverage claim takes its denominator from
+  `CLASSES` in `precedent/case.py`, which is the same enum the case loader validates against,
+  so adding a fourth kind turns three of three into unproven at three of four without this
+  emitter changing.
+- **a check that did not run is named, not dropped.** `refusals-hold` is written to the set's
+  `not_attempted` with a reason when the set has no out-of-evidence case, and so is any check
+  a case could not run. A claim that is never written leaves no trace, which is how a
+  conditional emitter turns an unproven into an invisible.
 
 `claim.md` is the page a person reads. For a red case it says which check failed, on which
 case, what the answer was, what the right answer is, and which facts would make it green.
 
-Exit codes: `0` the set holds, `1` a claim is refuted, `2` misuse, `3` a claim could not be
-checked.
+Exit codes: `0` the set holds, `1` a claim is refuted, `2` misuse, `3` the set is incomplete,
+meaning a claim is unproven or a check was not attempted. Exit 3 is not a build failure, and
+the CI recipe in the record's own MIGRATION.md prints the gap and carries on.
 
 ## What this cannot see
 
@@ -180,7 +199,7 @@ checked.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 64 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 74 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
@@ -190,8 +209,8 @@ Python 3.10 or newer. Nothing else.
 
 ```
 precedent/          the tool: transcript readers, scan, checks, replay, claim emitter
-precedent/_vendor/  the shared claim record, copied verbatim from the basis contract
+precedent/_vendor/  the shared claim record and its two unit helpers, copied verbatim
 examples/           a notes agent, its notes, and the import that breaks it
 demo/run.py         the loop, once, with its numbers
-tests/              64 tests
+tests/              74 tests
 ```

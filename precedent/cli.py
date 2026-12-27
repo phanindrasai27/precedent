@@ -138,18 +138,24 @@ def cmd_claim(args) -> int:
     results = [checks.CaseResult(r["case_id"], r["class"], r["verdict"], r["answer"],
                                  [checks.CheckResult(**c) for c in r["checks"]], r.get("error", ""))
                for r in payload["results"]]
-    claims = claim_mod.build(results, cases, payload["command"], payload["exit"])
+    claims, not_attempted = claim_mod.build(results, cases, payload["command"], payload["exit"])
     out = Path(args.out) if args.out else state / "claim"
-    written = claim_mod.write(claims, out)
+    written = claim_mod.write(claims, not_attempted, out)
     reading = written["reading"]
     if args.json:
-        print(json.dumps({"claims": [c.to_dict() for c in claims], "reading": reading,
+        print(json.dumps({"claims": [c.to_dict() for c in claims],
+                          "not_attempted": not_attempted, "reading": reading,
                           "files": written}, indent=1))
     else:
-        print(f"claim  {'holds' if reading['holds'] else 'does not hold'}  (exit {reading['exit']})")
+        print(f"claim  {reading['state']}  (exit {reading['exit']})")
         for c in claims:
             cov = f"{c.coverage['n']}/{c.coverage['of']} {c.coverage['unit']}"
-            print(f"  {c.verdict:<9} {c.id:<18} {cov:<24} {c.claim}")
+            print(f"  {c.verdict:<9} {c.mode:<6} {c.id:<20} {cov:<22} {c.claim}")
+        for item in not_attempted:
+            print(f"  {'skipped':<9} {'-':<6} {item['check']:<20} {'-':<22} {item['reason']}")
+        reasons = [r for r in reading["why_incomplete"] if isinstance(r, str) and r]
+        if reasons:
+            print("  not proven: " + "; ".join(reasons))
         print(f"  written  {written['json']}")
         print(f"  written  {written['markdown']}")
     return reading["exit"]

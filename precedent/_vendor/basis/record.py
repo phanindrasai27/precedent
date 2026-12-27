@@ -30,15 +30,23 @@ import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 
+FORMAT = "basis/2"
+
 KINDS = ("measured", "artifact", "protocol", "hypothesis", "validated", "unchecked")
 VERDICTS = ("supported", "refuted", "unproven")
+# What the verdict is about. A `finding` reports a measured rate, so n < of is the result:
+# "21 of 64 reverted changes were caught" is the finding, and it is supported when that is
+# what the run produced. A `gate` asserts that every unit passes, so n < of means the gate
+# is incomplete and the claim is unproven, never supported. Without this field the two
+# shapes are indistinguishable, and a gate over two thirds of its units reads as a pass.
+MODES = ("finding", "gate")
 
 # The exit-code contract, borrowed from trueline's cli.py (0 passed, 1 regressed,
 # 2 misuse) with the one code it does not have: a claim nobody could check is not a pass.
 EXIT_SUPPORTED, EXIT_REFUTED, EXIT_MISUSE, EXIT_UNPROVEN = 0, 1, 2, 3
 EXIT_OF = {"supported": EXIT_SUPPORTED, "refuted": EXIT_REFUTED, "unproven": EXIT_UNPROVEN}
 
-_BASIS_EVIDENCE = re.compile(r"exit[ _]?(?:code\s*)?[:=]?\s*\d+", re.I)
+_BASIS_EVIDENCE = re.compile(r"exit(?:ed|s|ing)?[ _]?(?:code\s*)?[:=]?\s*\d+", re.I)
 
 
 class InvalidClaim(ValueError):
@@ -52,6 +60,7 @@ class Claim:
     claim: str
     verdict: str
     kind: str
+    mode: str               # finding | gate
     basis: str
     emitted_by: str
     coverage: dict          # {"n": int, "of": int, "unit": str}
@@ -68,6 +77,8 @@ class Claim:
             raise InvalidClaim(f"{self.id}: verdict {self.verdict!r} is not one of {VERDICTS}")
         if self.kind not in KINDS:
             raise InvalidClaim(f"{self.id}: kind {self.kind!r} is not one of {KINDS}")
+        if self.mode not in MODES:
+            raise InvalidClaim(f"{self.id}: mode {self.mode!r} is not one of {MODES}")
         n, of = self.coverage.get("n"), self.coverage.get("of")
         if not isinstance(n, int) or not isinstance(of, int):
             raise InvalidClaim(f"{self.id}: coverage needs integer n and of")
@@ -80,6 +91,13 @@ class Claim:
             # is not a result. A check that read no input has not passed, it has not run.
             raise InvalidClaim(f"{self.id}: nothing was measured (0 of 0), so it cannot be "
                                f"supported; say unproven instead")
+        if self.mode == "gate" and self.verdict == "supported" and n < of:
+            # The defect this field exists to stop: two thirds of a gate printed as a pass.
+            raise InvalidClaim(
+                f"{self.id}: a gate over {n} of {of} {self.coverage.get('unit')} is not "
+                f"supported. Either narrow the claim to what was measured and make the "
+                f"coverage match it, or mark it unproven; if n < of is the result itself, "
+                f"it is a finding, not a gate")
         if self.kind == "measured" and not _BASIS_EVIDENCE.search(self.basis):
             raise InvalidClaim(f"{self.id}: a measured claim has to name the command and its "
                                f"exit code, got {self.basis!r}")
@@ -102,38 +120,68 @@ class Claim:
                 f"{self.claim}")
 
 
-def load(path) -> list:
+MIGRATION = """basis/1 had no `mode`, so a gate over part of its units printed as a pass.
+Add `mode` to every claim: `finding` when n < of is the result, `gate` when it means the
+check is incomplete. A gate that reports partial coverage becomes two claims: one narrowed
+to what was measured (and supported), and one completeness claim that is unproven. A check
+an emitter chose not to run goes in the set-level `not_attempted` list, not in a claim it
+never wrote. See MIGRATION.md."""
+
+
+def load(path):
+    """Read a claims file, refusing a shape this version cannot read honestly."""
     raw = json.loads(open(path, encoding="utf-8").read())
-    items = raw["claims"] if isinstance(raw, dict) else raw
-    return [Claim(**c).validate() for c in items]
+    fmt = raw.get("format") if isinstance(raw, dict) else None
+    if fmt != FORMAT:
+        raise InvalidClaim(f"{path} is {fmt or 'a bare list'}, not {FORMAT}. {MIGRATION}")
+    return ([Claim(**c).validate() for c in raw["claims"]], raw.get("not_attempted") or [])
 
 
-def dump(claims, path) -> None:
-    payload = {"format": "basis/1", "claims": [c.to_dict() for c in claims]}
+def dump(claims, path, not_attempted=None) -> None:
+    payload = {"format": FORMAT, "claims": [c.to_dict() for c in claims]}
+    if not_attempted:
+        payload["not_attempted"] = list(not_attempted)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=1)
         fh.write("\n")
 
 
-def read(claims) -> dict:
+def read(claims, not_attempted=None) -> dict:
     """Read a set of claims as one answer to "is this work proven?".
 
-    The set holds only if every claim in it is supported and at least one was measured
-    here rather than quoted from an artifact. Anything else is not a weaker yes: it is a
-    no, with the claims that refute it named.
+    Three answers, not two. `refuted` is the only one that says something is false.
+    `incomplete` says something in the set is not proven: an unproven claim, or a check
+    the emitter says it did not attempt. `holds` says every claim is supported, at least
+    one of them was measured here, and nothing was declared unattempted.
     """
     for c in claims:
         c.validate()
     counts = {v: sum(1 for c in claims if c.verdict == v) for v in VERDICTS}
     measured = [c for c in claims if c.kind == "measured"]
-    holds = counts["refuted"] == 0 and counts["unproven"] == 0 and bool(measured)
+    incomplete = [c.id for c in claims if c.verdict == "unproven"]
+    refuted = [c.id for c in claims if c.verdict == "refuted"]
+    skipped = [n.get("check", "?") if isinstance(n, dict) else str(n) for n in (not_attempted or [])]
+    if refuted:
+        state = "refuted"
+    elif incomplete or skipped or not measured:
+        state = "incomplete"
+    else:
+        state = "holds"
     return {
+        "format": FORMAT,
         "claims": len(claims),
         "counts": counts,
         "measured": len(measured),
-        "holds": holds,
-        "exit": EXIT_SUPPORTED if holds else (EXIT_REFUTED if counts["refuted"] else EXIT_UNPROVEN),
-        "refuted": [c.id for c in claims if c.verdict == "refuted"],
-        "unproven": [c.id for c in claims if c.verdict == "unproven"],
+        "state": state,
+        "holds": state == "holds",
+        "exit": {"holds": EXIT_SUPPORTED, "refuted": EXIT_REFUTED,
+                 "incomplete": EXIT_UNPROVEN}[state],
+        "refuted": refuted,
+        "unproven": incomplete,
+        "not_attempted": skipped,
+        "why_incomplete": ([] if state != "incomplete" else
+                           ([f"no claim was measured here" if not measured else []]
+                            + [f"{i} is unproven" for i in incomplete]
+                            + [f"{s} was not attempted" for s in skipped])),
         "cannot_see": sorted({s for c in claims for s in c.cannot_see}),
     }

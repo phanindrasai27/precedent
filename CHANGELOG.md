@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- The claim emitter moves to `basis/2`. Every claim carries a `mode`: a `gate` asserts that
+  every unit passes, so a gate over part of its units is unproven, never supported.
+- `case-classes` is now a completeness claim whose denominator comes from `CLASSES` in
+  `precedent/case.py`, the same enum the case loader validates against, and a set that covers
+  two of three kinds reports `incomplete`, exit 3, instead of a green line.
+- A check that cannot run is written to the set's `not_attempted` with a reason rather than
+  dropped: `refusals-hold` with no out-of-evidence case, and any check a case could not run.
+- `precedent claim` prints the set state and the reason it is incomplete.
+
 ## 0.2.0
 
 - `scan` proposes cases from the turns where a person corrected the agent, and writes

@@ -1,18 +1,19 @@
 import unittest
 
 from precedent.claim import Claim, InvalidClaim, read
+from precedent._vendor.basis.units import completeness, gate
 
 from precedent import checks, claim as claim_mod
-from precedent.case import Case
+from precedent.case import Case, CLASSES
 
 
-def make(case_id="c1", klass="in-evidence"):
+def make(case_id="c1", klass="in-evidence", observed="Refunds need sign-off before the money moves. [1]"):
     return Case(
         id=case_id, created="2026-12-27T00:00:00+00:00", klass=klass,
         failure="missed-evidence", input="who signs off?",
         evidence=[{"id": "1", "source": "refunds.md",
                    "text": "Refunds over 500 need finance sign-off before the money moves."}],
-        observed="Refunds need sign-off before the money moves. [1]",
+        observed=observed,
         expected={"answer": "Refunds over 500 need finance sign-off before the money moves. [1]",
                   "must_contain": ["finance"], "must_not_contain": [], "gold": "refunds.md",
                   "min_overlap": 0.5, "derived": True},
@@ -21,69 +22,135 @@ def make(case_id="c1", klass="in-evidence"):
     )
 
 
+def refusal_case(case_id="c2"):
+    case = make(case_id=case_id, klass="out-of-evidence",
+                observed="I cannot find anything in these notes that answers that.")
+    case.expected = {"answer": "I cannot find anything in these notes that answers that.",
+                     "must_contain": [], "must_not_contain": [], "gold": "",
+                     "min_overlap": 0.5, "derived": False}
+    return case
+
+
+def build(results, cases, exit_code=1):
+    return claim_mod.build(results, cases, "precedent check --agent 'x'", exit_code)
+
+
 class EmitTest(unittest.TestCase):
-    def test_a_red_case_refutes_the_set_and_says_why(self):
+    def test_a_red_case_refutes_the_gate_and_says_why(self):
         case = make()
-        results = [checks.check(case, "Refunds need sign-off before the money moves. [1]")]
-        claims = claim_mod.build(results, [case], "precedent check --agent 'x'", 1)
+        claims, _ = build([checks.check(case, "Refunds need sign-off before the money moves. [1]")], [case])
         first = [c for c in claims if c.id == "cases-pass"][0]
         self.assertEqual(first.verdict, "refuted")
+        self.assertEqual(first.mode, "gate")
         self.assertIn("exit 1", first.basis)
-        failing = first.evidence["failing"][0]
-        self.assertEqual(failing["case"], "c1")
-        self.assertIn("finance", " ".join(chk["detail"] for chk in failing["checks"]))
-        self.assertEqual(failing["expected_facts"], ["finance"])
+        unit = [u for u in first.evidence["units"] if not u["passed"]][0]
+        self.assertEqual(unit["id"], "c1")
+        self.assertIn("finance", unit["evidence"])
+        self.assertEqual(unit["expected_facts"], ["finance"])
 
-    def test_a_green_case_supports_the_set(self):
+    def test_a_green_case_supports_every_gate(self):
         case = make()
-        results = [checks.check(case, "Refunds over 500 need finance sign-off. [1]", ["refunds.md"])]
-        claims = claim_mod.build(results, [case], "precedent check --agent 'x'", 0)
-        self.assertTrue(read(claims)["holds"])
+        claims, not_attempted = build(
+            [checks.check(case, "Refunds over 500 need finance sign-off. [1]", ["refunds.md"])],
+            [case], exit_code=0)
+        ids = [c.id for c in claims]
+        self.assertEqual(ids, ["cases-pass", "answer-supported", "expected-facts", "case-classes"])
+        self.assertEqual([c.verdict for c in claims[:3]], ["supported"] * 3)
+        # one kind of three is covered, so coverage is unproven, not a pass
+        self.assertEqual(claims[3].verdict, "unproven")
+        # no out-of-evidence case: the check is declared, not dropped
+        self.assertEqual([n["check"] for n in not_attempted], ["refusals-hold"])
 
-    def test_no_out_of_evidence_case_means_no_refusal_claim(self):
-        case = make()
-        results = [checks.check(case, "x [1]")]
-        ids = [c.id for c in claim_mod.build(results, [case], "cmd", 1)]
-        self.assertNotIn("refusals-hold", ids)
-        self.assertIn("case-classes", ids)
+    def test_an_out_of_evidence_case_becomes_a_gate(self):
+        case = refusal_case()
+        claims, not_attempted = build([checks.check(case, case.observed)], [case], exit_code=0)
+        self.assertIn("refusals-hold", [c.id for c in claims])
+        self.assertNotIn("refusals-hold", [n["check"] for n in not_attempted])
 
-    def test_an_out_of_evidence_case_adds_the_refusal_claim(self):
-        case = make(case_id="c2", klass="out-of-evidence")
-        results = [checks.check(case, "I cannot find that in these notes.")]
-        ids = [c.id for c in claim_mod.build(results, [case], "cmd", 0)]
-        self.assertIn("refusals-hold", ids)
-
-    def test_the_coverage_gap_is_named_in_the_set(self):
-        case = make()
-        claims = claim_mod.build([checks.check(case, "x [1]")], [case], "cmd", 1)
+    def test_coverage_is_unproven_at_two_of_three_and_the_denominator_is_the_definition(self):
+        cases = [make("c1"), refusal_case()]
+        claims, _ = build([checks.check(c, c.observed) for c in cases], cases)
         classes = [c for c in claims if c.id == "case-classes"][0]
-        self.assertIn("not covered", classes.claim)
-        self.assertEqual(classes.coverage, {"n": 1, "of": 3, "unit": "case kinds"})
+        self.assertEqual(classes.verdict, "unproven")
+        self.assertEqual(classes.coverage, {"n": 2, "of": 3, "unit": "case kinds"})
+        self.assertEqual(classes.evidence["defined"], list(CLASSES))
+        self.assertEqual(classes.evidence["defined_by"], "precedent/case.py")
+        self.assertIn("near-miss", classes.claim)
+
+    def test_the_set_is_incomplete_rather_than_holding_when_a_kind_is_missing(self):
+        cases = [make("c1"), refusal_case()]
+        good = checks.check(cases[0], "Refunds over 500 need finance sign-off. [1]", ["refunds.md"])
+        claims, not_attempted = build([good, checks.check(cases[1], cases[1].observed)], cases)
+        reading = read(claims, not_attempted)
+        self.assertEqual(reading["state"], "incomplete")
+        self.assertEqual(reading["exit"], 3)
+        self.assertFalse(reading["holds"])
+
+    def test_a_refutation_outranks_incompleteness(self):
+        case = make()
+        claims, not_attempted = build([checks.check(case, "Refunds need sign-off. [1]")], [case])
+        reading = read(claims, not_attempted)
+        self.assertEqual(reading["state"], "refuted")
+        self.assertEqual(reading["exit"], 1)
+
+    def test_a_check_that_did_not_run_is_named_not_counted(self):
+        case = make(observed="Refunds need sign-off before the money moves.")
+        claims, not_attempted = build([checks.check(case, case.observed)], [case])
+        support = [c for c in claims if c.id == "answer-supported"]
+        self.assertEqual(support, [])
+        self.assertIn("answer-supported:c1", [n["check"] for n in not_attempted])
 
 
-class RuleTest(unittest.TestCase):
+class HelperTest(unittest.TestCase):
     def base(self, **kw):
         args = dict(id="x", subject="s", claim="c", verdict="supported", kind="measured",
-                    basis="ran it; exit 0", emitted_by="test", coverage={"n": 1, "of": 1, "unit": "u"},
+                    mode="gate", basis="ran it; exit 0", emitted_by="test",
+                    coverage={"n": 1, "of": 1, "unit": "u"},
                     cannot_see=["something"], falsifier="something else")
         args.update(kw)
         return Claim(**args)
+
+    def test_a_gate_over_part_of_its_units_cannot_be_supported(self):
+        with self.assertRaises(InvalidClaim):
+            self.base(coverage={"n": 2, "of": 3, "unit": "u"}).validate()
+
+    def test_a_finding_may_report_a_partial_rate(self):
+        self.base(mode="finding", coverage={"n": 2, "of": 3, "unit": "u"}).validate()
 
     def test_a_measured_claim_without_an_exit_code_is_refused(self):
         with self.assertRaises(InvalidClaim):
             self.base(basis="it looked fine").validate()
 
-    def test_a_supported_claim_over_nothing_is_refused(self):
-        with self.assertRaises(InvalidClaim):
-            self.base(coverage={"n": 0, "of": 0, "unit": "u"}).validate()
-
     def test_a_claim_with_no_blind_spot_is_refused(self):
         with self.assertRaises(InvalidClaim):
             self.base(cannot_see=[]).validate()
 
-    def test_a_claim_with_no_falsifier_is_refused(self):
-        with self.assertRaises(InvalidClaim):
-            self.base(falsifier="  ").validate()
+    def test_gate_refuses_a_unit_with_no_evidence(self):
+        with self.assertRaises(ValueError):
+            gate("x", "s", [{"id": "a", "passed": True, "evidence": "  "}], "cases",
+                 basis="b; exit 0", cannot_see=["c"], falsifier="f", emitted_by="t")
+
+    def test_gate_refuses_a_skipped_unit(self):
+        with self.assertRaises(ValueError):
+            gate("x", "s", [{"id": "a", "passed": None, "evidence": "e"}], "cases",
+                 basis="b; exit 0", cannot_see=["c"], falsifier="f", emitted_by="t")
+
+    def test_completeness_refuses_a_label_that_is_not_defined(self):
+        with self.assertRaises(ValueError):
+            completeness("x", "s", ["nope"], ["a", "b"], "case.py", unit="kinds",
+                         basis="b", cannot_see=["c"], falsifier="f", emitted_by="t")
+
+    def test_completeness_refuses_an_empty_definition(self):
+        with self.assertRaises(ValueError):
+            completeness("x", "s", [], [], "case.py", unit="kinds",
+                         basis="b", cannot_see=["c"], falsifier="f", emitted_by="t")
+
+    def test_completeness_takes_its_denominator_from_the_definition(self):
+        claim = completeness("x", "s", ["a", "a"], ["a", "b", "c"], "case.py", unit="kinds",
+                             basis="b", cannot_see=["c"], falsifier="f", emitted_by="t")
+        self.assertEqual(claim.coverage, {"n": 1, "of": 3, "unit": "kinds"})
+        self.assertEqual(claim.verdict, "unproven")
+        self.assertEqual(claim.evidence["deduped"], ["a"])
 
 
 if __name__ == "__main__":
