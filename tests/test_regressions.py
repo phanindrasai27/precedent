@@ -42,6 +42,16 @@ class RegressionTest(unittest.TestCase):
         question, which used to be the one this test caught, is answered now that the agent reads
         the note's title, so the rule keeps it and a case about a count has an anchor.
         """
+        # the rule itself, on a set of two: one refused, one answered
+        kept, dropped = e5.split_answered({
+            "answered?": {"answer": "Two stages: a work sample, then a conversation. [1]"},
+            "refused?": {"answer": "I cannot find anything in these notes that answers that."},
+        })
+        self.assertEqual(list(kept), ["answered?"])
+        self.assertEqual(len(dropped), 1)
+        self.assertEqual(dropped[0]["question"], "refused?")
+        self.assertIn("refused it", dropped[0]["why"])
+
         self.assertTrue(e5.is_refusal("I cannot find anything in these notes that answers that."))
         self.assertFalse(e5.is_refusal("Two stages: a work sample, then a conversation with the team. [1]"))
         # and nothing is dropped now: the one question that was is answered

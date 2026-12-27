@@ -544,6 +544,19 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
 - `trap` and `evidence` were not measured at all. Nothing here says they are weak; it says they
   are unproven, which is a different and more honest thing than a green.
 
+## The thread
+
+Every mistake in this document has the same shape: a piece of the record mistaken for a piece of
+the world. A grading label taken for a fact anchor. A citation's ordinal taken for a fact. A
+refusal recorded as the right answer. A note's title cut off and then reported as a note that says
+nothing. A rule about what counts as a case, applied only to the corpus it was written against.
+
+That is worth naming because each one looked like a detail of its own experiment, and none of them
+was visible from inside the experiment that contained it. The same shape turned up elsewhere in
+this programme: a size rule that could not tell a data file from a bundle, a name that could not
+tell a walk from a rower, a role invented from a warm-up. A check is only as good as its ability
+to say which of the two it is holding.
+
 ## 11. Reproduction
 
 ```console

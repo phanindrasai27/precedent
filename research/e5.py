@@ -78,6 +78,21 @@ def is_refusal(answer: str) -> bool:
     return any(m in (answer or "").lower() for m in REFUSALS)
 
 
+def split_answered(runs: dict) -> tuple:
+    """(kept, dropped): a case is only a case if the agent answered the question.
+
+    A refusal recorded as the expectation passes by construction, because the checks that could
+    fail have nothing to work on: that is experiment 1's circularity moved into the capture step.
+    A rule that only ever fires on one corpus stops firing the moment the corpus changes, so it
+    lives here where a fabricated refusal can be put in front of it.
+    """
+    dropped = [{"question": q, "why": "the agent refused it, so it is a failure case, not a "
+                                      "passing one"}
+               for q, run in runs.items() if is_refusal(run.get("answer", ""))]
+    gone = {d["question"] for d in dropped}
+    return {q: run for q, run in runs.items() if q not in gone}, dropped
+
+
 def facts_of(answer: str) -> list:
     """The facts a person would name: the numbers, and the names that are not just a capital
     letter at the start of a sentence."""
@@ -188,17 +203,8 @@ KINDS = [
 
 def measure_corpus(label: str, corpus: Path, dedupe: bool) -> dict:
     all_runs = {q: run_agent(corpus, q, dedupe) for q in QUESTIONS}
-
-    # A case is only a case if the agent answered it. A refusal to a question its own corpus
-    # answers is a failure, and a failure recorded as the expectation passes by construction:
-    # that is the circularity of experiment 1 in the capture step. One question went this way,
-    # and it was invisible until a check that cannot run started making a case unproven.
-    dropped = [{"question": q, "why": "the agent refused it, so it is a failure case, not a "
-                                      "passing one"}
-               for q in QUESTIONS if is_refusal(all_runs[q]["answer"])]
-    kept = [q for q in QUESTIONS if q not in {d["question"] for d in dropped}]
-
-    baseline_runs = {q: all_runs[q] for q in kept}
+    baseline_runs, dropped = split_answered(all_runs)
+    kept = list(baseline_runs)
     cases = {q: case_for(q, baseline_runs[q]) for q in kept}
 
     baseline = {}
