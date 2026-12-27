@@ -8,7 +8,8 @@
   case is dropped by a rule written before the rerun, the per-kind detection counts are unchanged,
   and the finding is written into `docs/research.md` beside the numbers it affects.
 - `research/e5.py` drops a question whose answer is a refusal, and says so in its output.
-- 130 tests.
+- 145 tests.
+- Fix generated capture commands: run-derived values stay shell data, and option values stay values even when they begin with a dash. Earlier `propose` output containing shell syntax should be reviewed before running.
 
 ## 0.7.0
 

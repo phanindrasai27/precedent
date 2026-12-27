@@ -24,6 +24,26 @@ for a frozen corpus, and it cannot tell a stale case from a broken agent. `docs/
 the five experiments, the bar each was measured against, and what each check would have to do to
 be worth keeping.
 
+## The family it belongs to
+
+`basis` and `precedent` are one pair, and neither is much use alone.
+
+- **basis** is the record: a claim, the checks behind it, the coverage it has, the blind spot it
+  leaves, and one of three answers - `holds`, `refuted`, `incomplete`. One reader answers across
+  every tool that writes in the format.
+- **precedent** is the harness that fills and checks the record: it freezes one turn where an
+  agent was wrong as a case, replays the case on every change, and writes what happened as a
+  claim in that format.
+
+What the pair does not do: decide whether an answer is correct. Neither is a correctness oracle.
+The checks compare an answer to the passage the case was built on, so they notice a regression and
+cannot certify a new answer. `precedent` is valid while the corpus is frozen; when the corpus
+moves, a red means "this case is out of date" until someone re-captures it, and it says so rather
+than guessing.
+
+The walkthrough runs the pair on a public trace from an agent that is not ours, and lists the six
+places where the path still does not work.
+
 ## The precondition
 
 **It is valid while the corpus is frozen.** Every check compares an answer against the source the
@@ -77,7 +97,7 @@ scan  examples/scan  3 transcript(s), 1 proposal(s)
    corrected  'no, over 500 it is finance sign-off'
    because    opens with a no; the correction adds: over, 500, finance
    next       Refunds over 500 need finance sign-off before the money moves. [1]
-   capture    precedent add examples/scan/session-01.jsonl --turn 1 --expected 'Refunds over ...'
+   capture    precedent add --turn=1 '--expected=Refunds over ...' '--why=the correction adds ...' --must-contain=over --must-contain=500 --must-contain=finance examples/scan/session-01.jsonl
    expected   the answer after the correction
 ```
 
@@ -154,7 +174,7 @@ propose  eval/results.jsonl  JSONL  20 row(s), 20 graded, 1 not met
    graded     not met
    expected   Rosalind Achterberg (CEO)  (from this run)
    facts      Rosalind, Achterberg, CEO
-   capture    precedent add <the trace for: Who is my manager at work?> --expected 'Rosalind ...
+   capture    precedent add '--expected=Rosalind Achterberg (CEO)' --must-contain=Rosalind --must-contain=Achterberg --must-contain=CEO '--why=row 1 of the graded run was marked not met' '<the trace for: Who is my manager at work?>'
    note       this run records answers, not the turns that produced them: point the capture
               command at your trace for this question
 ```
@@ -165,6 +185,14 @@ and `--id-field`. A flag is you telling the tool what a column is; the tool does
 `exact` probably means met, and a name it does not know gets the refusal below rather than a guess.
 A flag that names a column no row has is a mistake it will not paper over: it lists the columns
 the run does have.
+
+A flag can also be wrong in a way nothing can catch, and it is worth knowing what that looks
+like. Pointed at a run whose `flagged` column holds a decision rather than a verdict,
+`--verdict-field flagged` read the decision as a verdict and inverted the truth, and every
+proposal it made named a turn that was not a failure. The tool cannot check that a column means
+what you say it means: the run is the only record, and you are the only one who knows. What it
+can do is print the columns it found, which is the cheapest way to notice you named the wrong
+one.
 
 It reads JSONL, a JSON array, or a JSON object with the rows under `results`, `rows`, `items`
 and the like. A verdict comes from `correct`, `pass`, `verdict`, `score` or `grade`. True and
@@ -399,7 +427,7 @@ with the list in front of them rather than a warning they scrolled past.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 130 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 145 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
@@ -413,5 +441,5 @@ precedent/_vendor/  the shared claim record and its two unit helpers, copied ver
 research/           the experiments behind docs/research.md, run against a corpus you supply
 examples/           a notes agent, its notes, the two imports that break it, and scan fixtures
 demo/run.py         the loop, once, with its numbers
-tests/              130 tests
+tests/              145 tests
 ```

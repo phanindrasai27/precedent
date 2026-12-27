@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import json
 import re
-import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import text as T
+from .commands import capture_add_command
 from .transcript import Turn, Unreadable, read_turns
 
 # marker, why it matched. Matched against the first dozen words only: a "no" three
@@ -108,12 +108,11 @@ class Proposal:
                 else "the correction itself, which is a fragment")
 
     def command(self) -> str:
-        parts = ["precedent", "add", self.path, "--turn", str(self.turn),
-                 "--expected", " ".join(self.expected.split()),
-                 "--why", f"{self.marker}; the person corrected it at line {self.correction_line}"]
-        for fact in self.facts:
-            parts += ["--must-contain", fact]
-        return " ".join(shlex.quote(p) for p in parts)
+        options = [("turn", self.turn),
+                   ("expected", " ".join(self.expected.split())),
+                   ("why", f"{self.marker}; the person corrected it at line {self.correction_line}")]
+        options.extend(("must-contain", fact) for fact in self.facts)
+        return capture_add_command(self.path, options)
 
     def as_dict(self) -> dict:
         d = self.__dict__.copy()

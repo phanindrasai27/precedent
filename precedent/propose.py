@@ -21,11 +21,11 @@ person runs, edits, or ignores.
 from __future__ import annotations
 
 import json
-import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import text as T
+from .commands import capture_add_command
 
 # Field names seen in the wild. A graded run is not a format anyone agreed on, so the reader
 # takes the names people actually use and says what it read rather than asking for a schema.
@@ -151,14 +151,13 @@ class Proposal:
         and the command is one edit away from running.
         """
         target = self.item.transcript or f"<the trace for: {self.item.question[:60]}>"
-        parts = ["precedent", "add", target]
+        options = []
         if self.item.gold:
-            parts += ["--expected", " ".join(self.item.gold.split())]
-        for fact in self.facts:
-            parts += ["--must-contain", fact]
+            options.append(("expected", " ".join(self.item.gold.split())))
+        options.extend(("must-contain", fact) for fact in self.facts)
         why = self.item.reason or f"row {self.item.row} of the graded run was marked not met"
-        parts += ["--why", " ".join(why.split())]
-        return " ".join(shlex.quote(p) if " " in p or not p else p for p in parts)
+        options.append(("why", " ".join(why.split())))
+        return capture_add_command(target, options)
 
     def as_dict(self) -> dict:
         return {

@@ -1,9 +1,10 @@
 import json
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
 
-from precedent import scan
+from precedent import cli, scan
 
 PASSAGES = json.dumps([{"id": "1", "source": "refunds-import-01.md",
                         "text": "Refunds need sign-off before the money moves."}])
@@ -105,9 +106,39 @@ class ScanTest(unittest.TestCase):
     def test_the_capture_command_names_the_turn_and_the_facts(self):
         path = write(self.dir, "s.jsonl", session("no, over 500 it is finance sign-off"))
         command = scan.scan(path)["proposals"][0].command()
-        self.assertIn("--turn 1", command)
-        self.assertIn("--must-contain 500", command)
+        self.assertIn("--turn=1", command)
+        self.assertIn("--must-contain=500", command)
         self.assertIn(RIGHT, command)
+        argv = shlex.split(command)[1:] + ["--state", str(self.dir / "state")]
+        self.assertEqual(cli.main(argv), 0)
+
+    def test_scan_capture_keeps_untrusted_values_as_shell_data(self):
+        marker = Path("/tmp/propose-pwned")
+        self.assertFalse(marker.exists(), "the fixed test marker already exists")
+        proposal = scan.Proposal(
+            path="trace.jsonl", turn=1, question="question", answer="answer",
+            correction="; touch /tmp/propose-pwned", marker="`touch /tmp/propose-pwned`",
+            facts=["$(id)", ";id"])
+        command = proposal.command()
+        args = shlex.split(command)
+        self.assertIn("--expected=; touch /tmp/propose-pwned", args)
+        self.assertIn("--why=`touch /tmp/propose-pwned`; the person corrected it at line 0", args)
+        self.assertIn("--must-contain=$(id)", args)
+        self.assertIn("--must-contain=;id", args)
+        self.assertIn("'--expected=; touch /tmp/propose-pwned'", command)
+        self.assertIn("'--must-contain=$(id)'", command)
+        self.assertFalse(marker.exists(), "scan must not execute text from its input")
+
+    def test_scan_capture_handles_leading_dash_and_newline(self):
+        proposal = scan.Proposal(
+            path="-trace\n--flag", turn=1, question="question", answer="answer",
+            correction="--unexpected", marker="-why\nnext", facts=["-anchor"])
+        command = proposal.command()
+        args = shlex.split(command)
+        self.assertIn("--expected=--unexpected", args)
+        self.assertIn("--why=-why\nnext; the person corrected it at line 0", args)
+        self.assertIn("--must-contain=-anchor", args)
+        self.assertEqual(args[-1], "./-trace\n--flag")
 
     def test_a_transcript_with_no_correction_proposes_nothing(self):
         rows = session("thanks")

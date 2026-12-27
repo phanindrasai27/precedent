@@ -74,7 +74,7 @@ class ProposeTest(unittest.TestCase):
 
         command = capture_line(out)
         self.assertTrue(command.startswith("precedent add"), command)
-        self.assertIn("--must-contain Rosalind", command)
+        self.assertIn("--must-contain=Rosalind", command)
 
         argv = shlex.split(command)[1:] + ["--state", self.state]
         self.assertEqual(cli.main(argv), 0, "the printed command did not run")
@@ -132,7 +132,7 @@ class ProposeTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn(QUESTION, out)
         self.assertIn("expected   " + RIGHT, out)
-        self.assertIn("--must-contain Achterberg", capture_line(out))
+        self.assertIn("--must-contain=Achterberg", capture_line(out))
 
     def test_a_json_array_and_a_wrapped_list_read_the_same(self):
         rows = [{"question": QUESTION, "answer": WRONG, "correct": False, "expected": RIGHT}]
@@ -168,7 +168,7 @@ class ProposeTest(unittest.TestCase):
         self.assertIn("expected   " + RIGHT, out)
         command = capture_line(out)
         self.assertIn(str(self.trace), command)
-        self.assertIn("--must-contain Rosalind", command)
+        self.assertIn("--must-contain=Rosalind", command)
 
     def test_a_named_column_that_is_not_there_is_misuse(self):
         path = self.write_run([{"question": QUESTION, "answer": WRONG, "correct": False}])
@@ -181,6 +181,63 @@ class ProposeTest(unittest.TestCase):
         code, _, err = run_cli(["propose", str(self.dir / "nope.jsonl")])
         self.assertEqual(code, 2)
         self.assertIn("no such file", err)
+
+    def test_capture_command_keeps_untrusted_fields_as_shell_data(self):
+        marker = Path("/tmp/propose-pwned")
+        self.assertFalse(marker.exists(), "the fixed test marker already exists")
+        rows = [
+            {"question": QUESTION, "answer": WRONG, "correct": False,
+             "expected": "; touch /tmp/propose-pwned",
+             "transcript": "$(touch /tmp/propose-pwned)",
+             "reason": "`touch /tmp/propose-pwned`"},
+            {"question": QUESTION, "answer": WRONG, "correct": False,
+             "expected": ";id", "transcript": "$(id)", "reason": "`id`"},
+        ]
+        path = self.write_run(rows)
+        code, out, _ = run_cli(["propose", path, "--json"])
+        self.assertEqual(code, 0)
+        commands = [p["capture"] for p in json.loads(out)["proposals"]]
+        parsed = [shlex.split(command) for command in commands]
+
+        self.assertIn("$(touch /tmp/propose-pwned)", parsed[0])
+        self.assertIn("--expected=; touch /tmp/propose-pwned", parsed[0])
+        self.assertIn("--why=`touch /tmp/propose-pwned`", parsed[0])
+        self.assertIn("'$(touch /tmp/propose-pwned)'", commands[0])
+        self.assertIn("'--expected=; touch /tmp/propose-pwned'", commands[0])
+        self.assertIn("'--why=`touch /tmp/propose-pwned`'", commands[0])
+
+        self.assertIn("$(id)", parsed[1])
+        self.assertIn("--expected=;id", parsed[1])
+        self.assertIn("--why=`id`", parsed[1])
+        self.assertIn("'$(id)'", commands[1])
+        self.assertIn("'--expected=;id'", commands[1])
+        self.assertIn("'--why=`id`'", commands[1])
+        self.assertFalse(marker.exists(), "propose must not execute text from its input")
+
+    def test_capture_command_handles_leading_dash_and_newline(self):
+        path = self.write_run([{
+            "question": QUESTION, "answer": WRONG, "correct": False,
+            "expected": "--unexpected", "transcript": "-trace\n--flag",
+            "reason": "-why\nnext",
+        }])
+        code, out, _ = run_cli(["propose", path, "--json"])
+        self.assertEqual(code, 0)
+        command = json.loads(out)["proposals"][0]["capture"]
+        args = shlex.split(command)
+        self.assertIn("--expected=--unexpected", args)
+        self.assertIn("--why=-why next", args)
+        self.assertEqual(args[-1], "./-trace\n--flag")
+
+        # An attached option value beginning with '-' must survive argparse as a value.
+        path = self.write_run([{
+            "question": QUESTION, "answer": WRONG, "correct": False,
+            "expected": "--untrusted Rosalind", "transcript": str(self.trace),
+        }])
+        code, out, _ = run_cli(["propose", path, "--json"])
+        self.assertEqual(code, 0)
+        command = json.loads(out)["proposals"][0]["capture"]
+        argv = shlex.split(command)[1:] + ["--state", self.state]
+        self.assertEqual(cli.main(argv), 0)
 
     def test_propose_writes_nothing(self):
         path = self.write_run([{"question": QUESTION, "answer": WRONG, "correct": False,
