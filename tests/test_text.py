@@ -56,6 +56,13 @@ class AnchorTest(unittest.TestCase):
                                        "I cannot find anything in these notes that answers that."))
         self.assertNotIn("two", T.anchors("Two stages: a work sample.", "Hiring has two stages."))
 
+    def test_a_citation_marker_is_not_a_fact(self):
+        # "[1]" is a reference. Anchoring on its ordinal makes a case fail when the answer
+        # renumbers its sources, which says nothing about whether the answer is right.
+        right = "Refunds over 500 need finance sign-off before the money moves. [1]"
+        wrong = "Refunds need sign-off before the money moves. [2]"
+        self.assertEqual(T.anchors(right, wrong), ["500", "finance"])
+
     def test_one_is_not_an_anchor(self):
         # "one" is an article as often as a count, so anchoring on it would make a case that
         # every answer containing "one page" passes.

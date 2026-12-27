@@ -124,6 +124,11 @@ def anchors(expected: str, observed: str) -> list[str]:
     narrow: a derived anchor is a suggestion, printed when the case is created so a person
     can delete one that is only phrasing.
     """
+    # A citation marker is a reference, not a fact. "…before the money moves. [1]" would
+    # otherwise anchor on "1", and every case built from a cited answer would require the answer
+    # to keep the citation's ordinal, so it could fail because the agent renumbered its sources.
+    expected = CITATION.sub(" ", expected or "")
+    observed = CITATION.sub(" ", observed or "")
     out: list[str] = []
     seen_obs = observed or ""
     for n in numbers(expected):

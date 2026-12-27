@@ -82,7 +82,7 @@ def facts_of(answer: str) -> list:
     """The facts a person would name: the numbers, and the names that are not just a capital
     letter at the start of a sentence."""
     out = []
-    for n in T.numbers(answer) + T.word_numbers(answer):
+    for n in T.numbers(T.CITATION.sub(" ", answer)) + T.word_numbers(answer):
         if n not in out:
             out.append(n)
     for match in T.PROPER.finditer(answer):
@@ -95,13 +95,21 @@ def facts_of(answer: str) -> list:
     return out
 
 
+# One answer is a rule with no number and no name in it ("roll back if the error rate doubles"),
+# so nothing in it can be derived as a fact. A person names the fact the answer has to keep, which
+# is what `precedent add --must-contain` is for; without it the case could only be checked by word
+# overlap, and it used to pass because the citation's ordinal was read as its fact.
+HAND_FACTS = {"what happens if the error rate doubles after a deploy?": ["doubles"]}
+
+
 def case_for(question: str, run: dict) -> Case:
     gold = run["used"][0] if run.get("used") else ""
     return Case(
         id="e5-" + "-".join(re.findall(r"[a-z0-9]+", question.lower())[:4]),
         created="", klass="in-evidence", failure="wrong-answer",
         input=question, evidence=run["evidence"], observed=run["answer"],
-        expected={"answer": run["answer"], "must_contain": facts_of(run["answer"]),
+        expected={"answer": run["answer"],
+                  "must_contain": HAND_FACTS.get(question) or facts_of(run["answer"]),
                   "must_not_contain": [], "gold": gold, "min_overlap": 0.5, "derived": True},
         source={"shape": "json", "path": "agent", "sha256": "", "line": 0},
         why="captured from a clean run",
