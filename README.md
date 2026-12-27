@@ -81,6 +81,16 @@ the slice it was not. The rules are kept because they encode a real distinction 
 put to the agent is not a correction, and a short reply to an offer is a decision), and they
 cost nothing measured, not because they were shown to help.
 
+### What a correction is worth as a label
+
+`scan` treats "the person corrected it" as a failure label, and it is a weaker label than it
+looks. On 25 real corrections, read against the rubric in `docs/research.md`: 2 were factual
+errors a string check could name, 7 were the answer addressing the wrong thing, and 16 were not
+failures of the answer at all — a different preference, new business, a clarification, a
+decline. The correction says something happened; it does not say what. That is why `scan`
+proposes and a person decides, and why a case is worth capturing only when somebody can say
+what went wrong.
+
 The misses that remain are two kinds: a change of plan that opens with "actually", and a
 follow-up question about the same subject. Both need to know whether the message refers back
 to the answer, which these markers cannot do.
@@ -157,8 +167,8 @@ invents one, and it never judges whether the right answer is right.
 
 | check | question | can it be skipped |
 |---|---|---|
-| `fact` | does the answer contain the facts that make it right | yes, if the case names none |
-| `overlap` | is this the same answer at all, or a different one that sounds like it | yes, if the case carries no right answer |
+| `fact` | does the answer carry the facts the case names | yes, if the case names none |
+| `overlap` | is this the case's right answer, or a different one that sounds like it | yes, if the case carries no right answer |
 | `support` | is every sentence in the passage it cites, numbers included | yes, if the answer carries no citations |
 | `refusal` | on a question the passages do not answer, did it say so | yes, on any other kind of case |
 | `trap` | does the answer repeat a wrong fact the case names | yes, if the case names no wrong fact |
@@ -168,6 +178,25 @@ A skip is never a pass. Six checks that all skip make the case `unproven`, not g
 
 The tokenizer, the stop list and the 0.5 coverage floor are ported from vault-bookmarks, so a
 sentence this calls supported is one that app would call supported too.
+
+### Two of the six, on real traffic
+
+Four of these need something a conversational answer does not have: a `[n]` citation, the
+passages the run retrieved, the id of the passage that answers it, or a wrong fact somebody
+wrote down. Measured on 25 real corrected turns from one person's chats, `fact` and `overlap`
+ran on all 25, and `support`, `refusal`, `trap` and `evidence` ran on none. On that traffic
+they are not weak, they are absent. It is six checks when the run records its passages and the
+answer cites them, and two when it does not.
+
+### And the two that run are reference checks
+
+`fact` and `overlap` ask whether the answer matches the case's own right answer. That is the
+question a regression check should ask, and it is not the question "is this correct". Given 20
+questions from a public Q&A site, each with a second correct answer written by someone who
+never saw this tool, `fact` passed that answer 1 time in 20 and `overlap` 7 times in 20, while
+catching 20 and 16 of the downvoted answers. Both flag correct work at a rate no gate can
+afford. Read them as "the answer came back to the case's facts", not as "the answer is right".
+`docs/research.md` has the experiment and the bar it was measured against.
 
 ## The claim record
 

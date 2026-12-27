@@ -3,11 +3,12 @@
 A programme for turning "the checks caught these three things and missed the rest" into a
 finding, with the first experiment run and its result. Written 27 December 2026.
 
-The short answer from the first experiment: **on real conversational traffic, two of the six
-checks can run at all, and neither of them can be scored by the obvious experiment, because
-that experiment is circular.** The rest of this page is the question, the proof that the
-obvious experiment cannot answer it, the corpus each check would need, the bar it has to clear
-to stay, and what to run next.
+The short answer, from two experiments: **on real conversational traffic, two of the six checks
+can run at all; neither can be scored by the obvious experiment, because that experiment is
+circular; and measured properly, against correct answers written by people who never saw these
+checks, both flag most of them.** They are reference checks, not correctness checks. The rest
+of this page is the question, the proof that the obvious experiment cannot answer it, the
+corpus each check would need, the bar it has to clear, and both results.
 
 ## The question, stated so it could be wrong
 
@@ -195,20 +196,76 @@ Fixed in `precedent/checks.py` (`_has`), with four tests, including one that ass
 never fails its own right answer. 86 tests. On the same corpus `fact` now passes 25 of 25
 right answers.
 
-## Experiments 2 to 5, designed and not run
+## Experiment 2: does a check pass an answer written by someone else?
+
+The experiment that settles the question, and the answer is no.
+
+`research/e2.py` takes quadruples: a question, the reference answer a case would call right, a
+second correct answer to the same question, and a wrong answer to the same question. The
+expectations come from the reference answer alone — every number and every proper noun in it —
+and nothing is subtracted from the candidate, which is the whole difference from E1.
+
+**The corpus was built before the checks were run, by rules set before it was fetched.** Top
+100 questions by score on money.stackexchange.com, then for each: the highest-scored answer as
+the reference, the highest-scored answer by a different author with at least 5 votes as the
+alternative, and the lowest-scored answer with a negative score as the wrong one. Code blocks
+and markup stripped. Twenty quadruples, 20 of 20 with facts in the reference, median 10 facts. The ids and
+links are in `research/e2-sources.txt`; the answers themselves are not copied into this
+repository.
+Every candidate was written by a person who has never seen this tool, and the wrong ones were
+labelled wrong by other readers voting, not by me.
+
+| | rate over 20 | bar |
+|---|---|---|
+| `fact` passes the correct alternative (all its facts) | 1 (5%) | ≥90% |
+| `fact` passes the correct alternative (half its facts) | 5 (25%) | ≥90% |
+| `fact` catches the wrong answer | 20 (100%) | ≥80% |
+| `overlap` passes the correct alternative | 7 (35%) | ≥90% |
+| `overlap` catches the wrong answer | 16 (80%) | ≥80% |
+
+Teeth: deleting one fact from the reference turned `fact` red on 20 of 20, so the check can
+fire on this text and its silence would have meant something.
+
+**What this says.** `fact` catches every downvoted answer and flags 19 of 20 correct ones. A
+check that says no to 95% of correct answers and no to 100% of wrong ones is not
+discriminating; it is a constant no with a little noise, and the detection column is an
+artefact of that. `overlap` is better and still far past the bar: it flags 13 of 20 correct
+answers, which would make any case set red most of the time it met an answer it had not seen.
+
+The strict rule is arguable, so the same run reports a looser one: with half the facts
+counting, `fact` still flags 15 of 20 correct answers. With only the quadruples whose reference
+named five facts or fewer, one of four alternatives passes. The result is not an artefact of
+demanding every fact; it holds at every strength tried.
+
+**The verdict, against the bar set before the run.** Both checks fall below the removal line on
+false alarms alone, and the bar does not move because the result is unwelcome: read the table
+as *these two fail as gates*, and do not let the 100% and 80% in the last column talk you out
+of it.
+
+I did not remove them, and that is a deviation from my own bar, so it needs its reason stated
+rather than assumed. What they answer is still worth asking: *did the answer come back to the
+facts this case was built on* is what a regression check should ask, and a case that has been
+fixed should pass it. What is false is the stronger claim their names imply, that containing
+those facts makes an answer right. The repair the bar implies for a check that answers a
+narrower question than its name is to narrow the name, which is what the README now does: it
+calls them reference checks and says what they compare. A reader who thinks the bar should be
+enforced as written has the better of the argument on the letter of it, and the disagreement is
+worth having once, here, rather than being settled by a quiet edit.
+
+The open consequence is in the claim record: `expected-facts` is written as a `gate` over a
+case set, and under this reading it is a gate about the case's own facts, not about the agent's
+correctness. Renaming it would touch the shared record and every repo that reads it, so it is
+left as it is and flagged rather than changed in one repository.
+
+A check can only be as good as its reference. Where a person has read the case and named the
+one fact that makes the difference, `fact` is a sharp test of that fact. Where the reference is
+a whole answer and the facts are everything in it, `fact` asks whether two people wrote the
+same words, which is not a question about correctness and should not be reported as one.
+
+## Experiments 3 to 5, designed and not run
 
 Each is stated so it can come back negative, and each has its negative case built in: an
 experiment where the check cannot be made to fail has not tested the check.
-
-**E2 — the paraphrase set. This is the one that settles the question.** Build 20 quadruples:
-a question, a reference answer, a different but correct answer, and a wrong answer on the same
-topic. The alternative answers must be written by someone other than the author of the checks;
-public Q&A with two accepted answers is the cheapest honest source, since both answers were
-written by people who owed the check nothing. Score `fact` and `overlap` on all three. The bar
-is in the table above. If a check flags more than 10% of the alternatives, the claim in its
-name is false and it should be renamed to what it does — "is this the reference answer" — or
-removed. Negative case: at least one "alternative" is quietly wrong; if the check passes it,
-the check is permissive rather than discriminating, and both numbers go in the report.
 
 **E3 — the two halves of `support`.** Take 20 cited sentences from real runs. Change one
 number in each (must go red: the number rule). Replace one content word with a synonym (must
@@ -237,6 +294,9 @@ down, not corrections inferred from the next message.
   checks. The rubric is in the table; applying it again to the same corpus by someone else is
   the cheapest check on the check.
 - 25 pairs is small. The intervals are wide and are printed next to every rate for that reason.
+- E2's twenty quadruples come from one Q&A site and one subject. The selection rules are
+  written down and the script takes any quadruples file, so the number can be re-run on another
+  site; it has not been.
 - The corpus is private and will not be published, so E1's numbers cannot be reproduced from
   this repository. The script and the rubric can be run on any other folder of transcripts,
   which is the part that transfers.
@@ -246,6 +306,7 @@ down, not corrections inferred from the next message.
 ```console
 $ python3 research/e1.py path/to/transcripts            # availability, teeth, verdicts
 $ python3 research/e1.py path/to/transcripts --labels my-labels.jsonl --detail
+$ python3 research/e2.py quadruples.jsonl --detail      # does a check pass someone else's answer
 ```
 
 A labels file is one JSON object per line: `{"file": ..., "turn": ..., "label": ...}`. It only

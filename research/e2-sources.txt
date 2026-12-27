@@ -1,0 +1,24 @@
+# The twenty quadruples E2 was measured on: question id and link only.
+# Answers are not copied here. The rules that selected them are in docs/research.md;
+# fetch with: /questions/{id}/answers?site=money&filter=withbody&sort=votes&order=desc
+
+43967	https://money.stackexchange.com/questions/43967/who-can-truly-afford-luxury-cars
+94671	https://money.stackexchange.com/questions/94671/why-isnt-everybody-rich
+51976	https://money.stackexchange.com/questions/51976/if-a-stock-doesnt-pay-dividends-then-why-is-the-stock-worth-anything
+7800	https://money.stackexchange.com/questions/7800/why-would-a-company-care-about-the-price-of-its-own-shares-in-the-stock-market
+3794	https://money.stackexchange.com/questions/3794/how-smart-is-it-to-really-be-100-debt-free
+101935	https://money.stackexchange.com/questions/101935/im-supposedly-eligible-for-an-inheritance-from-a-distant-relative-offer-appear
+86009	https://money.stackexchange.com/questions/86009/what-options-do-i-have-at-26-years-old-with-1-2-million-usd
+79717	https://money.stackexchange.com/questions/79717/do-i-make-money-in-the-stock-market-from-other-people-losing-money
+77565	https://money.stackexchange.com/questions/77565/for-very-high-net-worth-individuals-does-it-make-sense-to-not-have-insurance
+47856	https://money.stackexchange.com/questions/47856/oversimplify-it-for-me-the-correct-order-of-investing
+54132	https://money.stackexchange.com/questions/54132/im-23-and-was-given-50k-what-should-i-do
+1767	https://money.stackexchange.com/questions/1767/why-does-gold-have-value
+54561	https://money.stackexchange.com/questions/54561/why-buy-insurance
+89245	https://money.stackexchange.com/questions/89245/should-i-buy-my-house-in-cash-or-with-a-mortgage-and-invest-the-rest-of-my-mone
+97346	https://money.stackexchange.com/questions/97346/my-million-dollar-brother-wants-to-retire-should-he
+112353	https://money.stackexchange.com/questions/112353/as-a-16-year-old-how-can-i-keep-my-money-safe-from-my-mother
+81126	https://money.stackexchange.com/questions/81126/why-should-we-expect-stocks-to-go-up-in-the-long-term
+8950	https://money.stackexchange.com/questions/8950/why-is-the-stock-market-closed-on-the-weekend
+57931	https://money.stackexchange.com/questions/57931/are-lottery-tickets-ever-a-wise-investment-provided-the-jackpot-is-large-enough
+84411	https://money.stackexchange.com/questions/84411/does-it-make-sense-to-insure-something-when-you-could-financially-bear-its-loss

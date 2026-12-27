@@ -1,6 +1,6 @@
 import unittest
 
-from research import e1
+from research import e1, e2
 from precedent import text as T
 
 
@@ -63,3 +63,40 @@ def _proposal():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FactsTest(unittest.TestCase):
+    """E2's expectations come from the reference answer alone, and nothing is subtracted."""
+
+    def test_it_takes_numbers_and_names_and_drops_ordinary_words(self):
+        facts = e2.facts_of("The allowance is 20,000 a year, set by HMRC, and it resets in April.")
+        self.assertIn("20000", facts)
+        self.assertIn("HMRC", facts)
+        self.assertIn("April", facts)
+        self.assertNotIn("allowance", facts)
+
+    def test_a_fact_written_with_commas_or_inflected_still_counts(self):
+        self.assertEqual(e2.carried("It is 1,237 a night.", ["1237"]), 1)
+        self.assertEqual(e2.carried("It reads tendencies, not events.", ["tendency"]), 1)
+
+
+class QuadrupleTest(unittest.TestCase):
+    def setUp(self):
+        self.result = e2.measure("research/example-quadruples.jsonl")
+
+    def test_it_scores_every_quadruple_that_names_a_fact(self):
+        self.assertEqual(self.result["quads"], 2)
+        self.assertEqual(self.result["with_facts"], 2)
+
+    def test_a_correct_alternative_is_not_guaranteed_to_pass(self):
+        """The finding, pinned: the alternative carries the facts only when it repeats them."""
+        rows = {r["id"]: r for r in self.result["detail"]}
+        self.assertEqual(rows["example-1"]["alternative"]["all"], "pass")
+        self.assertEqual(rows["example-2"]["alternative"]["all"], "fail")
+
+    def test_a_wrong_answer_that_repeats_nothing_fails(self):
+        rows = {r["id"]: r for r in self.result["detail"]}
+        self.assertEqual(rows["example-1"]["wrong"]["all"], "fail")
+
+    def test_the_check_can_be_made_to_go_red_on_each_quadruple(self):
+        self.assertEqual(self.result["teeth_ok"], self.result["with_facts"])

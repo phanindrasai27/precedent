@@ -19,6 +19,18 @@
   comma-stripped number. Four tests, one of which asserts a case never fails its own right answer.
 - `research/e1.py`, which reports availability, teeth and verdicts for any folder of
   transcripts, and states in its own output which of those numbers are circular.
+- Experiment 2, on 20 quadruples from a public Q&A site selected by rules fixed before the
+  fetch: a reference answer, a second correct answer by a different author, and a downvoted
+  answer. `fact` passes the correct alternative 1 time in 20 and catches the wrong one 20 times
+  in 20; `overlap` passes 7 and catches 16. Both fail the bar set before the run, on false
+  alarms alone. Teeth 20 of 20.
+- They are kept and described differently rather than removed: what they answer is whether the
+  answer came back to the facts the case was built on, which is a regression question, not a
+  correctness one. The README calls them reference checks and says what they compare.
+- The README states the two findings a user meets first: four of the six checks cannot run on
+  conversational traffic at all, and a correction is a weaker label than it looks — 2 of 25
+  corrections were factual errors, 7 were the answer addressing the wrong thing, 16 were not
+  failures of the answer.
 
 ## 0.3.0
 
