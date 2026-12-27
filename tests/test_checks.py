@@ -68,28 +68,49 @@ class FactTest(unittest.TestCase):
         self.assertEqual(by_name(result)["case-facts"].verdict, "skip")
 
 
-class SupportTest(unittest.TestCase):
-    def test_a_sentence_from_the_cited_passage_passes(self):
-        result = checks.check(make(), "Refunds need sign-off before the money moves. [1]")
-        self.assertEqual(by_name(result)["support"].verdict, "pass")
+class CitedNumbersTest(unittest.TestCase):
+    def test_a_number_that_is_in_the_cited_passage_passes(self):
+        case = make(evidence=[{"id": "1", "source": "refunds.md",
+                               "text": "Refunds over 500 need finance sign-off before the money moves."}])
+        result = checks.check(case, "Refunds over 500 need finance sign-off. [1]")
+        self.assertEqual(by_name(result)["cited-numbers"].verdict, "pass")
 
-    def test_a_sentence_the_passage_does_not_support_fails(self):
-        answer = "Finance must approve every refund personally. [1]"
-        result = checks.check(make(), answer)
-        self.assertEqual(by_name(result)["support"].verdict, "fail")
+    def test_a_number_that_is_not_in_the_cited_passage_fails(self):
+        result = checks.check(make(), "Refunds over 750 need finance sign-off. [1]")
+        self.assertEqual(by_name(result)["cited-numbers"].verdict, "fail")
+        self.assertIn("750", by_name(result)["cited-numbers"].detail)
 
     def test_a_citation_that_is_not_in_the_run_fails(self):
         result = checks.check(make(), "Refunds need sign-off. [7]")
-        self.assertEqual(by_name(result)["support"].verdict, "fail")
+        self.assertEqual(by_name(result)["cited-numbers"].verdict, "fail")
 
     def test_an_uncited_answer_is_a_skip(self):
         result = checks.check(make(), "Refunds need sign-off.")
-        self.assertEqual(by_name(result)["support"].verdict, "skip")
+        self.assertEqual(by_name(result)["cited-numbers"].verdict, "skip")
 
     def test_a_marker_after_the_full_stop_belongs_to_the_sentence(self):
+        result = checks.check(make(), "Refunds over 500 need finance sign-off. [1]")
+        self.assertEqual(by_name(result)["cited-numbers"].of, 1)
+
+
+class WordFloorTest(unittest.TestCase):
+    def test_a_sentence_from_the_cited_passage_passes(self):
         result = checks.check(make(), "Refunds need sign-off before the money moves. [1]")
-        self.assertEqual(by_name(result)["support"].verdict, "pass")
-        self.assertEqual(by_name(result)["support"].of, 1)
+        self.assertEqual(by_name(result)["word-floor"].verdict, "pass")
+
+    def test_a_sentence_from_somewhere_else_fails(self):
+        answer = "Finance must approve every refund personally. [1]"
+        result = checks.check(make(), answer)
+        self.assertEqual(by_name(result)["word-floor"].verdict, "fail")
+
+    def test_an_inverted_sentence_passes_because_every_word_is_there(self):
+        """The finding E3 measured, pinned: the floor reads words, not meaning."""
+        result = checks.check(make(), "Refunds under 500 need finance sign-off. [1]")
+        self.assertEqual(by_name(result)["word-floor"].verdict, "pass")
+
+    def test_no_citation_is_a_skip(self):
+        result = checks.check(make(), "Refunds need sign-off.")
+        self.assertEqual(by_name(result)["word-floor"].verdict, "skip")
 
 
 class ClassSpecificTest(unittest.TestCase):

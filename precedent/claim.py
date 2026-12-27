@@ -17,7 +17,7 @@ Two things basis/2 made explicit and this emitter now has to get right:
 Five claims, one per question a person actually asks:
 
   cases-pass       do the captured failures still fail
-  answer-supported is every sentence still in the passage it cites
+  answer-supported is every number in a cited sentence still in the passage it cites
   case-facts       does each answer still carry the facts this case was recorded with
   refusals-hold    on questions the passages do not answer, does it still say so
   case-classes     what kinds of case this set covers, of the three it knows
@@ -137,7 +137,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
     # refusing, so it has nothing to ground and it is gated by refusals-hold instead; that
     # is scope, not a skipped check, and it is said in cannot_see rather than left out.
     claiming = [r for r in results if r.klass != "out-of-evidence"]
-    units = _check_units(claiming, "support", "sentences", not_attempted,
+    units = _check_units(claiming, "cited-numbers", "sentences", not_attempted,
                          "answer-supported", by_id)
     if units:
         claims.append(gate(
@@ -148,9 +148,10 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
                 "whether the passage is the text at the cited lines; that is a different check (basis/citation) on a different object",
                 "an answer with no citations at all: nothing in it can be tied to a passage, and that case is declared unattempted rather than counted as wrong",
                 "whether the cited passage is the passage that answers the question",
+                "whether the sentence means what the passage says: a sentence with its meaning inverted passes the separate word-floor check, because every word of it is in the passage",
                 "an out-of-evidence case: it answers by refusing, so it makes no claim from a passage and is gated by refusals-hold instead",
             ],
-            falsifier="a sentence whose words are not mostly in the passage it cites, or whose number is not in it",
+            falsifier="a number in a cited sentence that is not in the passage it cites",
         ))
     else:
         not_attempted.append({"check": "answer-supported",

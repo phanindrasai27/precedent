@@ -39,7 +39,8 @@ from precedent import checks, text as T                     # noqa: E402
 from precedent.case import Case                             # noqa: E402
 from precedent.scan import proposals_in                     # noqa: E402
 
-CHECKS = ("case-facts", "answer-overlap", "support", "refusal", "trap", "evidence")
+CHECKS = ("case-facts", "answer-overlap", "cited-numbers", "word-floor", "refusal",
+          "trap", "evidence")
 
 
 def case_for(proposal) -> tuple:

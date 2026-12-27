@@ -1,11 +1,37 @@
 # Changelog
 
+## 0.5.0
+
+- `fact` is now `case-facts` and `overlap` is now `answer-overlap`, in the check names and in
+  the claim record (`expected-facts` becomes `case-facts`, same shape). The old names claimed a
+  correctness question; the checks answer a reference question, and the rename is the fix rather
+  than removing the only checks that fire on the demo's central failure.
+- Experiment 3, `support`'s two halves apart: a changed number is caught 166 times out of 166,
+  and a sentence with its meaning flipped is caught 0 times out of 44, because every word of it
+  is in the passage. The number rule earns its place; the coverage floor is a vocabulary test.
+- Experiment 4, the refusal phrase list: 23% of 60 ordinary answers contain one of the 15
+  phrases by accident, and it matched 3 of 5 real refusals, missing the phrasing this agent
+  actually uses. Both halves fail.
+- The research doc ends with which checks survive the same treatment: one exactly (the number
+  rule), three narrowed, one failed, two unmeasured, and the class conclusion that this is a
+  regression harness rather than a correctness oracle.
+- `support` is split into two checks that each say what they measure: `cited-numbers` (every
+  number in a cited sentence is in the passage it cites, exact) and `word-floor` (most of a
+  cited sentence's words are somewhere in that passage, a topical floor). The claim
+  `answer-supported` gates the first and nothing gates the second. Renaming one check was not
+  enough while one half of it measured a different thing from the other.
+- `docs/research.md` is rewritten as an argument: the question, why the obvious experiment is
+  circular, what was measured and on what, the four results, what would falsify the conclusion,
+  what the field should conclude, and the limits. It ends with the claim that a keyless check
+  can tell you whether an answer still rests on what the case was built on and cannot tell you
+  whether it is correct on data it has not seen.
+
 ## 0.4.0
 
 - `docs/research.md`: what a keyless check can prove, stated so it can come back negative. For
   each check, what it claims, the corpus that would test the claim, and the bar it has to clear
   to stay. Four experiments designed, the first run.
-- Experiment 1, on 25 real corrected turns: four of the six checks cannot run at all on a
+- Experiment 1, on 25 real corrected turns: four of the six checks of the time cannot run at all on a
   conversational answer, and the two that can are scored against an expectation derived from
   the answer they are judging, so the obvious measurement reports 100% detection for any check
   including one that always passes. The experiment that settles it needs a set of alternative
@@ -21,25 +47,12 @@
   transcripts, and states in its own output which of those numbers are circular.
 - Experiment 2, on 20 quadruples from a public Q&A site selected by rules fixed before the
   fetch: a reference answer, a second correct answer by a different author, and a downvoted
-  answer. `fact` passes the correct alternative 1 time in 20 and catches the wrong one 20 times
-  in 20; `overlap` passes 7 and catches 16. Both fail the bar set before the run, on false
+  answer. the fact check passes the correct alternative 1 time in 20 and catches the wrong one 20
+  times in 20; the overlap check passes 7 and catches 16. Both fail the bar set before the run, on false
   alarms alone. Teeth 20 of 20.
 - They are kept and described differently rather than removed: what they answer is whether the
   answer came back to the facts the case was built on, which is a regression question, not a
   correctness one. The README calls them reference checks and says what they compare.
-- `fact` is now `case-facts` and `overlap` is now `answer-overlap`, in the check names and in
-  the claim record (`expected-facts` becomes `case-facts`, same shape). The old names claimed a
-  correctness question; the checks answer a reference question, and the rename is the fix rather
-  than removing the only checks that fire on the demo's central failure.
-- Experiment 3, `support`'s two halves apart: a changed number is caught 166 times out of 166,
-  and a sentence with its meaning flipped is caught 0 times out of 44, because every word of it
-  is in the passage. The number rule earns its place; the coverage floor is a vocabulary test.
-- Experiment 4, the refusal phrase list: 23% of 60 ordinary answers contain one of the 15
-  phrases by accident, and it matched 3 of 5 real refusals, missing the phrasing this agent
-  actually uses. Both halves fail.
-- The research doc ends with which checks survive the same treatment: one exactly (the number
-  rule), three narrowed, one failed, two unmeasured, and the class conclusion that this is a
-  regression harness rather than a correctness oracle.
 - The README states the two findings a user meets first: four of the six checks cannot run on
   conversational traffic at all, and a correction is a weaker label than it looks — 2 of 25
   corrections were factual errors, 7 were the answer addressing the wrong thing, 16 were not

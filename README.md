@@ -171,30 +171,32 @@ One file per case, in `.precedent/cases/`, readable and editable:
 The right answer comes from a clean run of the same question, or from a person. The tool never
 invents one, and it never judges whether the right answer is right.
 
-## The six checks
+## The seven checks
 
 | check | question | can it be skipped |
 |---|---|---|
 | `case-facts` | does the answer carry the facts the case names | yes, if the case names none |
 | `answer-overlap` | is this the case's right answer, or a different one that sounds like it | yes, if the case carries no right answer |
-| `support` | is every number in the passage it cites, and most of every sentence's words | yes, if the answer carries no citations |
+| `cited-numbers` | is every number in a cited sentence in the passage it cites | yes, if the answer carries no citations |
+| `word-floor` | are most of a cited sentence's words somewhere in that passage | yes, if the answer carries no citations |
 | `refusal` | on a question the passages do not answer, did it say so | yes, on any other kind of case |
 | `trap` | does the answer repeat a wrong fact the case names | yes, if the case names no wrong fact |
 | `evidence` | did the run retrieve the passage that answers it | yes, if the case names no gold passage |
 
-A skip is never a pass. Six checks that all skip make the case `unproven`, not green.
+A skip is never a pass. Seven checks that all skip make the case `unproven`, not green.
 
 The tokenizer, the stop list and the 0.5 coverage floor are ported from vault-bookmarks, so a
-sentence this calls supported is one that app would call supported too.
+sentence above this floor is one that app would call supported too. It is a floor, not a
+support test: see `docs/research.md`.
 
-### Two of the six, on real traffic
+### Two of the seven, on real traffic
 
-Four of these need something a conversational answer does not have: a `[n]` citation, the
+Five of these need something a conversational answer does not have: a `[n]` citation, the
 passages the run retrieved, the id of the passage that answers it, or a wrong fact somebody
-wrote down. Measured on 25 real corrected turns from one person's chats, `case-facts` and `answer-overlap`
-ran on all 25, and `support`, `refusal`, `trap` and `evidence` ran on none. On that traffic
-they are not weak, they are absent. It is six checks when the run records its passages and the
-answer cites them, and two when it does not.
+wrote down. Measured on 25 real corrected turns from one person's chats, `case-facts` and
+`answer-overlap` ran on all 25, and `cited-numbers`, `word-floor`, `refusal`, `trap` and
+`evidence` ran on none. On that traffic they are not weak, they are absent. It is seven checks
+when the run records its passages and the answer cites them, and two when it does not.
 
 ### And the two that run are reference checks
 
@@ -215,7 +217,7 @@ speaks, and validates every one against its rules before writing. Five claims, e
 | claim | mode | what it says |
 |---|---|---|
 | `cases-pass` | gate | every captured failure still fails |
-| `answer-supported` | gate | every cited sentence is still in the passage it cites |
+| `answer-supported` | gate | every number in a cited sentence is still in the passage it cites |
 | `case-facts` | gate | every answer still carries the facts its case was recorded with |
 | `refusals-hold` | gate | on questions the passages do not answer, it still refuses |
 | `case-classes` | gate, completeness | how many of the three kinds of case the set covers |
@@ -262,16 +264,16 @@ against a different corpus can fail for a reason that is about the setup.
   `tendencies`), and so does a number written with commas; a different word for the same thing
   does not. Every case says which strings it checks, and a derived one is printed when the case
   is created so it can be deleted: a derived anchor is not always unique in the answer.
-- It has not measured its own checks. Four of the six cannot run on an answer that carries no
+- It has not measured its own checks. Five of the seven cannot run on an answer that carries no
   citations or passages, and the two that can are compared against a right answer they helped
   choose, which makes the obvious measurement circular. `docs/research.md` states the question,
   the corpus each check would need, the bar it has to clear, and the first result.
 - It does not tell you whether the cited passage is the text at the cited lines. That is a
   different check on a different object.
-- `support` checks vocabulary, not meaning. A sentence with `over` swapped for `under` passes
-  every time, measured 44 times out of 44, because every word of it is in the passage. The
-  number rule beside it is the opposite: exact, 166 of 166 changed numbers caught. One half of
-  that check earns its place and the other half says which words are present.
+- `word-floor` checks vocabulary, not meaning. A sentence with `over` swapped for `under`
+  passes every time, measured 44 times out of 44, because every word of it is in the passage.
+  `cited-numbers` is the opposite: exact, 166 of 166 changed numbers caught. They are two
+  checks because they were two questions, and only one of them gates a claim.
 - `refusal` looks for 15 fixed phrases. On 60 ordinary answers, 23% contain one by accident,
   and on real refusals it missed 2 of 5, both phrased the way this agent actually declines: "I
   don't have a confirmed answer for that, so I won't invent one". `docs/research.md` has both

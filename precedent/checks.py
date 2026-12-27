@@ -4,7 +4,8 @@ Five checks, each answering a question a person can read in one line:
 
   case-facts      did the answer carry the facts this case was recorded with
   answer-overlap  a topical floor: is this answer still about the same thing at all
-  support   is every sentence of the answer in the passage it cites
+  cited-numbers   is every number in a cited sentence in the passage it cites
+  word-floor      are most of a cited sentence's words somewhere in that passage
   refusal   on a question the passages do not answer, did it say so
   evidence  did the run retrieve the passage that answers it
 
@@ -128,31 +129,83 @@ def answer_sentences(answer: str) -> list:
     return [s for s in out if T.terms(T.CITATION.sub(" ", s))]
 
 
-def _support(case: Case, answer: str, evidence: dict = None) -> CheckResult:
+def _cited(answer: str, evidence: dict):
+    """(sentence, passage, problem) for every cited sentence.
+
+    `problem` is set when the sentence cites a passage that is not in the run, which is a
+    different failure from an unsupported sentence and is reported once, by the number check.
+    """
+    out = []
+    for sentence in answer_sentences(answer):
+        marks = T.citations(sentence)
+        if not marks:
+            continue
+        known = [m for m in marks if str(m) in evidence]
+        if not known:
+            out.append((sentence, "", "cites a passage that is not in the run"))
+            continue
+        out.append((sentence, " ".join(evidence[str(m)]["text"] for m in known), ""))
+    return out
+
+
+def _cited_numbers(case: Case, answer: str, evidence: dict = None) -> CheckResult:
+    """Every number in a cited sentence is in the passage it cites. Exact, and nothing else.
+
+    This is the half of the old support check that measurement kept: 166 of 166 changed
+    numbers caught on real articles (docs/research.md, experiment 3). A number in an answer
+    either appears in the source it points at or it does not.
+    """
     evidence = evidence if evidence is not None else case.evidence_by_id()
     lines = answer_sentences(answer)
-    cited = [s for s in lines if T.citations(s)]
     if not lines:
-        return CheckResult("support", "skip", "the answer is empty", unit="sentences")
-    if not cited:
-        return CheckResult("support", "skip",
+        return CheckResult("cited-numbers", "skip", "the answer is empty", unit="sentences")
+    rows = _cited(answer, evidence)
+    if not rows:
+        return CheckResult("cited-numbers", "skip",
                            "the answer carries no [n] citations, so nothing in it can be tied "
                            "to a passage", unit="sentences")
     bad = []
-    for sentence in cited:
-        marks = [m for m in T.citations(sentence) if str(m) in evidence]
-        if not marks:
-            bad.append((sentence, "cites a passage that is not in the run"))
+    for sentence, passage, problem in rows:
+        if problem:
+            bad.append((sentence, problem))
             continue
-        passage = " ".join(evidence[str(m)]["text"] for m in marks)
-        if not T.supported(sentence, passage):
-            bad.append((sentence, f"{T.coverage(sentence, passage):.0%} of its words are in the "
-                                  f"passage it cites"))
-    n = len(cited) - len(bad)
+        missing = [n for n in T.numbers(T.CITATION.sub(" ", sentence)) if n not in passage.replace(",", "")]
+        if missing:
+            bad.append((sentence, f"the number {', '.join(missing)} is not in the passage it cites"))
+    n = len(rows) - len(bad)
     if bad:
-        return CheckResult("support", "fail", bad[0][1], n, len(cited), "sentences", bad[0][0])
-    return CheckResult("support", "pass", f"every cited sentence is in its passage",
-                       n, len(cited), "sentences")
+        return CheckResult("cited-numbers", "fail", bad[0][1], n, len(rows), "sentences", bad[0][0])
+    return CheckResult("cited-numbers", "pass", "every number in a cited sentence is in its passage",
+                       n, len(rows), "sentences")
+
+
+def _word_floor(case: Case, answer: str, evidence: dict = None) -> CheckResult:
+    """Are most of a cited sentence's words somewhere in the passage it cites.
+
+    A topical floor, and it says so. Measured against sentences whose meaning was inverted by
+    swapping one word it caught none of 44, because every word of them is in the passage; it
+    also rejected 11% of faithful paraphrases (docs/research.md, experiment 3). It answers
+    "is this sentence from anywhere near this passage", which is worth knowing before the
+    exact checks are read, and it is not a support test.
+    """
+    evidence = evidence if evidence is not None else case.evidence_by_id()
+    floor = float(case.expected.get("min_overlap", 0.5))
+    rows = [(s, p) for s, p, problem in _cited(answer, evidence) if not problem]
+    if not rows:
+        return CheckResult("word-floor", "skip",
+                           "no cited sentence could be tied to a passage in the run",
+                           unit="sentences")
+    bad = []
+    for sentence, passage in rows:
+        cov = T.coverage(sentence, passage)
+        if cov < floor:
+            bad.append((sentence, f"{cov:.0%} of its words are in the passage it cites, "
+                                  f"floor {floor:.0%}"))
+    n = len(rows) - len(bad)
+    if bad:
+        return CheckResult("word-floor", "fail", bad[0][1], n, len(rows), "sentences", bad[0][0])
+    return CheckResult("word-floor", "pass", "every cited sentence is mostly in its passage",
+                       n, len(rows), "sentences")
 
 
 def _refusal(case: Case, answer: str) -> CheckResult:
@@ -195,7 +248,8 @@ def _evidence(case: Case, used: list) -> CheckResult:
 def check(case: Case, answer: str, used=None, evidence=None) -> CaseResult:
     used = used or []
     by_id = ({str(e["id"]): e for e in evidence if e.get("id")} if evidence else None)
-    checks = [_case_facts(case, answer), _answer_overlap(case, answer), _support(case, answer, by_id),
+    checks = [_case_facts(case, answer), _answer_overlap(case, answer),
+              _cited_numbers(case, answer, by_id), _word_floor(case, answer, by_id),
               _refusal(case, answer), _trap(case, answer), _evidence(case, used)]
     fails = [c for c in checks if c.verdict == "fail"]
     passes = [c for c in checks if c.verdict == "pass"]
