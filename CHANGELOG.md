@@ -18,7 +18,8 @@
 - `support` is split into two checks that each say what they measure: `cited-numbers` (every
   number in a cited sentence is in the passage it cites, exact) and `word-floor` (most of a
   cited sentence's words are somewhere in that passage, a topical floor). The claim
-  `answer-supported` gates the first and nothing gates the second. Renaming one check was not
+  `cited-numbers-hold` (then called `answer-supported`) gates the first and nothing gates the
+  second. Renaming one check was not
   enough while one half of it measured a different thing from the other.
 - `docs/research.md` is rewritten as an argument: the question, why the obvious experiment is
   circular, what was measured and on what, the four results, what would falsify the conclusion,

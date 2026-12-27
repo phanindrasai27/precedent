@@ -217,7 +217,7 @@ speaks, and validates every one against its rules before writing. Five claims, e
 | claim | mode | what it says |
 |---|---|---|
 | `cases-pass` | gate | every captured failure still fails |
-| `answer-supported` | gate | every number in a cited sentence is still in the passage it cites |
+| `cited-numbers-hold` | gate | every number in a cited sentence is still in the passage it cites |
 | `case-facts` | gate | every answer still carries the facts its case was recorded with |
 | `refusals-hold` | gate | on questions the passages do not answer, it still refuses |
 | `case-classes` | gate, completeness | how many of the three kinds of case the set covers |
@@ -257,7 +257,7 @@ against a different corpus can fail for a reason that is about the setup.
   Five cases that pass say five things, and the coverage on every claim says so.
 - It cannot check the right answer. That came from a run or a person, and this tool has no
   opinion about it.
-- An answer with no citations is not checked for grounding at all, and the `answer-supported`
+- An answer with no citations is not checked for grounding at all, and the `cited-numbers-hold`
   claim then stays unproven and holds the whole set back. That is the tool saying it cannot
   see the thing you asked it to see.
 - The `case-facts` check compares strings. An inflected form of a fact passes it (`tendency` against

@@ -65,7 +65,7 @@ class EmitTest(unittest.TestCase):
             [checks.check(case, "Refunds over 500 need finance sign-off. [1]", ["refunds.md"])],
             [case], exit_code=0)
         ids = [c.id for c in claims]
-        self.assertEqual(ids, ["cases-pass", "answer-supported", "case-facts", "case-classes"])
+        self.assertEqual(ids, ["cases-pass", "cited-numbers-hold", "case-facts", "case-classes"])
         self.assertEqual([c.verdict for c in claims[:3]], ["supported"] * 3)
         # one kind of three is covered, so coverage is unproven, not a pass
         self.assertEqual(claims[3].verdict, "unproven")
@@ -118,9 +118,9 @@ class EmitTest(unittest.TestCase):
     def test_a_check_that_did_not_run_is_named_not_counted(self):
         case = make(observed="Refunds need sign-off before the money moves.")
         claims, not_attempted = build([checks.check(case, case.observed)], [case])
-        support = [c for c in claims if c.id == "answer-supported"]
+        support = [c for c in claims if c.id == "cited-numbers-hold"]
         self.assertEqual(support, [])
-        self.assertIn("answer-supported:c1", [n["check"] for n in not_attempted])
+        self.assertIn("cited-numbers-hold:c1", [n["check"] for n in not_attempted])
 
 
 class HelperTest(unittest.TestCase):

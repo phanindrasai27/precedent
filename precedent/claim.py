@@ -17,7 +17,7 @@ Two things basis/2 made explicit and this emitter now has to get right:
 Five claims, one per question a person actually asks:
 
   cases-pass       do the captured failures still fail
-  answer-supported is every number in a cited sentence still in the passage it cites
+  cited-numbers-hold  is every number in a cited sentence still in the passage it cites
   case-facts       does each answer still carry the facts this case was recorded with
   refusals-hold    on questions the passages do not answer, does it still say so
   case-classes     what kinds of case this set covers, of the three it knows
@@ -138,10 +138,10 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
     # is scope, not a skipped check, and it is said in cannot_see rather than left out.
     claiming = [r for r in results if r.klass != "out-of-evidence"]
     units = _check_units(claiming, "cited-numbers", "sentences", not_attempted,
-                         "answer-supported", by_id)
+                         "cited-numbers-hold", by_id)
     if units:
         claims.append(gate(
-            "answer-supported", "the answers the agent produced for the case set",
+            "cited-numbers-hold", "the answers the agent produced for the case set",
             units, "cited cases",
             basis=basis, emitted_by=EMITTER,
             cannot_see=[
@@ -154,7 +154,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
             falsifier="a number in a cited sentence that is not in the passage it cites",
         ))
     else:
-        not_attempted.append({"check": "answer-supported",
+        not_attempted.append({"check": "cited-numbers-hold",
                               "reason": "no answer in the set carried a citation to check"})
 
     # 3. do the answers still contain the facts that make them right
