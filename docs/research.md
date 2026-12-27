@@ -1,15 +1,17 @@
 # What a keyless check can prove about an agent
 
-A negative result, measured. Five experiments, five corpora that the checks had no hand in
+A negative result, measured. Six experiments, five corpora that the checks had no hand in
 building, and one conclusion that survives them: a keyless, model-free check cannot tell a
 correct answer from a wrong one on data it has not seen. What it can do is tell you whether an
 answer still rests on what the case was built on.
 
-Written 27 December 2026, in `precedent`, the tool that made the claim.
+Written 27 December 2026, in `precedent`, the tool that made the claim. It is one of a set of
+small evaluation tools in this programme: `precedent`, `basis`, `undone`, `vault-bookmarks`,
+`twice`, `trueline`, `swarmtest` and `cadence`. "This family" below means those repositories.
 
 ## Abstract
 
-Six keyless checks were put through four experiments, each with its bar fixed before it ran.
+Seven keyless checks were put through six experiments, each with its bar fixed before it ran.
 Five of the seven cannot run at all on conversational answers: no citations, no retrieved
 passages, no gold id, no named wrong fact. The two that can run flag most correct answers
 written by other people (19 of 20, and 13 of 20), so their detection rates are an artefact of
@@ -76,7 +78,7 @@ scored** — from a person, or from a different run.
 
 ## 3. What was measured, and on what
 
-Four things are measurable without a model, and they answer different questions.
+Five things are measurable without a model, and they answer different questions.
 
 | measurement | question | corpus it needs |
 |---|---|---|
@@ -86,7 +88,7 @@ Four things are measurable without a model, and they answer different questions.
 | label agreement | was the answer actually wrong | a person's reading, against a rubric written first |
 | regression detection | does a passing case go red when the source underneath it changes | a passing case set and a corpus you can edit |
 
-Four corpora were used, none of them built by the author of the checks.
+Five corpora were used, none of them built by the author of the checks.
 
 | corpus | what it is | why it is independent |
 |---|---|---|
@@ -94,7 +96,7 @@ Four corpora were used, none of them built by the author of the checks.
 | C2, alternative answers | 20 questions from money.stackexchange.com, fetched 27 December 2026, each with the top answer, a second correct answer by a different author, and a downvoted answer | every answer written by someone who has never seen the tool; the wrong ones labelled wrong by other readers voting |
 | C3, paraphrases | 5 Wikipedia articles paired with their Simple English counterparts, fetched 27 December 2026, 117 sentences | two articles on one subject, written independently by different editors |
 | C4, ordinary answers | 60 answers from C2 | prose that was never meant to be a refusal or a support claim |
-| C5, a case set and its corpus | three passing cases over `examples/imported` at commit `68a01cd`, plus six edits to that corpus | the edits are declared as visible or blind before the run, and the agent is extractive, so the answer changes only because the corpus did |
+| C5, a case set and its corpus | four passing cases over `examples/imported` at commit `68a01cd`, plus six edits to that corpus | the edits are declared as visible or blind before the run, and the agent is extractive, so the answer changes only because the corpus did |
 
 The bar, fixed before any result:
 
@@ -225,11 +227,12 @@ different job: a case passes, something real changes in the source, and the harn
 notice that the answer no longer rests on what it used to. That job had not been measured.
 
 Method. Questions are put to the notes agent against a clean corpus and every answer is green, so
-each case is a passing case. One of the four was later dropped, and why is the first result in this
-section: see "a case that was passing by omission" below. Then the corpus is edited, the agent is
-run again on the same questions, and each case is checked against the new run. The agent is extractive, so
-every change in its answer comes from the corpus edit and nothing else. Detection is counted
-over the cases that depend on the edited note, and false alarms over the cases that do not.
+each case is a passing case. One of the four was dropped for a while and then restored, and why is
+the first result in this section: see "a case that was passing by omission" below. Then the corpus
+is edited, the agent is run again on the same questions, and each case is checked against the new
+run. The agent is extractive, so every change in its answer comes from the corpus edit and nothing
+else. Detection is counted over the cases that depend on the edited note, and false alarms over the
+cases that do not.
 
 Each kind was declared before the run as one a keyless check can see, one it cannot, or one that
 changes nothing.
@@ -252,13 +255,13 @@ same way to everything.
 
 **It is blind to an inverted rule.** Swap `over` for `under` in the source and the agent answers
 "Refunds under 500 need finance sign-off" while the case passes every check, because the number
-and the words are all still there. This is E3's finding at case level: the harness compares
+and the words are all still there. This is experiment 3's finding at case level: the harness compares
 strings to a source, and a source can be changed in ways that keep every string.
 
 **One prediction was wrong, and it is instructive.** I declared the superseded-note case blind,
 and it went red. It went red because the agent answered from the stale copy and dropped the
-figure, which is a real regression, and because `evidence` could not find the gold id once the
-file was renamed, which is not a regression at all but a case that no longer matches the folder.
+figure, which is a real regression, and because `evidence` could not find the gold file once it
+was renamed, which is not a regression at all but a case that no longer matches the folder.
 Both fired at once and the report cannot separate them.
 
 **It cannot tell a broken agent from a stale case.** `case-facts` fires whenever the answer no
@@ -300,7 +303,15 @@ required-check change is what made the difference visible, and it is the best ar
 change: the experiment measuring whether the harness can be trusted contained a case that was
 passing by omission, and only a change to what passing means could reveal it.
 
-Two fixes landed after this was written, both in the example agent rather than in the checks: a
+The case was dropped rather than repaired, by a rule written before the rerun: a case is only a case
+if the agent answered it. A refusal to a question its own corpus answers is a failure, and a failure
+recorded as the expectation is not a passing case. While it was dropped nothing else moved: it was not
+one of the two cases any refunds edit touches, so every per-kind detection count was unchanged, the
+cosmetic row's denominator went from three cases to two, and its `source moved` figure from 1 of 3
+to 0 of 2, because the case that moved was the one dropped. Those are the numbers of the drop, kept
+here because they are what the case cost while it was out.
+
+Two fixes landed after the rule was written, both in the example agent rather than in the checks: a
 note's title counts as part of the note when matching, and a fact anchor can be a word-number like
 "Two". The question is back with a real answer and a real anchor, and it is the first case in the
 set captured from a failure the harness found rather than one a person had already noticed. With it
@@ -309,13 +320,20 @@ predicted: 4 of 4 green, 0 of 2 false alarms, 3 cases touched by the cosmetic ed
 The rule that drops a refused question is unchanged and now keeps this one, because the agent
 answers it.
 
-The case is dropped rather than repaired, by a rule written before the rerun: a case is only a case
-if the agent answered it. A refusal to a question its own corpus answers is a failure, and a failure
-recorded as the expectation is not a passing case. While it was dropped nothing else moved: it was not
-one of the two cases any refunds edit touches, so every per-kind detection count was unchanged, the
-cosmetic row's denominator went from three cases to two, and its `source moved` figure from 1 of 3
-to 0 of 2, because the case that moved was the one dropped. Those are the numbers of the drop, kept
-here because they are what the case cost while it was out.
+**The rule drops nothing on either shipped corpus, and that is worth stating rather than
+leaving to be discovered.** `research/e5.py` reports four questions and an empty `dropped` list
+on both `examples/imported` and `examples/notes`, baseline 4 of 4 green on each at `5ad7712`, with
+the corpus unchanged from `68a01cd`, so every count in the tables above holds whether or not the
+rule exists. To exercise it, one question the notes
+cannot answer, `what is the parental leave policy?`, was added to the same set: the rule dropped
+exactly that one, 1 of 5, and left the four cases and every per-kind count in the tables
+unchanged. With the rule disabled the same run reports five cases, the fifth `unproven` rather
+than green, no detection count moved, and the false-alarm denominators on the five kinds that
+touch the refunds notes rose by one, 0 of 2 to 0 of 3. So the rule changes no number this
+document reports. What it changes is that a corpus holding a question the agent cannot answer
+fails the baseline instead of losing a case quietly. The only trace of a removal is the
+`dropped` list, and `tests/test_regressions.py` asserts it is empty on both corpora, which is
+what stops a removal from passing as a green.
 
 ### The variant: a faithful re-reader, and the false-alarm rate
 
@@ -351,7 +369,8 @@ That is the sharpest statement this measurement supports, and it is not the one 
 
 ### Is a stale case distinguishable from a broken agent?
 
-Not built, as instructed. The narrower question was whether the distinction is recoverable from
+Not built, and the paragraph on the move signal below says why. The narrower question was whether
+the distinction is recoverable from
 what the record already holds. Half of it is.
 
 **The source moving is recoverable, with no new data.** The case stores the passage text it was
@@ -373,7 +392,7 @@ merely retrieves. Used as a third verdict it would replace one wrong red with an
 why the honest answer today is that the tool should stay quiet rather than guess, and why nothing
 was built.
 
-**And the check that did the work is the one E2 rejected.** Every detection came from
+**And the check that did the work is the one experiment 2 rejected.** Every detection came from
 `case-facts` or `evidence`, the string checks. `cited-numbers` and `word-floor` fired zero times,
 because these answers carry no numbers and their sentences are quoted verbatim. The check that
 failed as a correctness gate is the check that does the harness's job, which is the whole reason
@@ -462,7 +481,7 @@ the nearest available proxy, naming `flagged` directly, gave exactly zero out of
 | `word-floor` (support's coverage half) | fails: passes inverted meaning 44 times out of 44, rejects 11% of faithful paraphrases |
 | `refusal` | fails both ways: 23% of ordinary answers match a phrase, 60% of real refusals do |
 | `trap` | unmeasured. It cannot be derived without circularity, so it needs a person's named wrong fact, and no corpus of those exists here |
-| `evidence` | unmeasured. It is deterministic and the only true retrieval check, and it has never been run against a set of runs with gold ids |
+| `evidence` | unmeasured. It is deterministic and the only true retrieval check, and it has never been run against a set of runs with gold files recorded |
 
 One thing survives as a whole rather than as a part: the harness notices a removed passage and a
 changed figure on the cases that depend on them, and raises no false alarm on the ones that do
@@ -516,15 +535,37 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
    The corpus is the whole experiment. Without one, every published precision number about a
    checker is a tautology, including the flattering ones.
 4. **Publish the negative result.** The family of tools this came from each implies more than it
-   measures. Five tools each implying a correctness oracle is worse than one tool saying plainly
-   that it remembers failures and compares strings.
+   measures. A set of tools that each imply a correctness oracle is worse than one tool saying
+   plainly that it remembers failures and compares strings.
 5. **The missing artefact is a corpus of alternative correct answers.** Two correct answers per
    question, written independently, is the only way to measure whether any checker tells right
    from wrong. Public Q&A with two accepted answers is the cheapest source and it is what
    experiment 2 used. Nobody publishes this corpus, and until someone does, claims about
    keyless checkers rest on the author's own answers.
 
-## 10. Limits
+## 10. The thread
+
+The mistakes in this document have two shapes. The common one is a check measuring something
+other than what its name claimed: `case-facts` measures whether an answer came back to a case's
+facts, not whether it is right; the support floor measures which words are present, not whether the
+sentence means them; `refusal` measures whether a phrase appears, not whether the agent declined;
+`evidence` measures whether the gold source file is in the retrieved set, not whether the answer rests on it.
+Each is a narrower question wearing a broader name, and the numbers here answer the narrow question.
+
+The second shape is a piece of the record mistaken for a piece of the world: a grading label taken
+for a fact anchor, a citation's ordinal taken for a fact, a refusal recorded as the right answer, a
+note's title cut off and then reported as a note that says nothing, a rule about what counts as a
+case applied only to the corpus it was written against.
+
+Both are worth naming because each looked like a detail of its own experiment, and neither was
+visible from inside the experiment that contained it. The first shape turned up elsewhere in this
+family: in `cadence`, cardio art is picked by a regex over the exercise name
+(`library/tools/build_library.py`, `refine_pictogram`), with `run` as the fallback, so the drawing
+is decided by the words in a name rather than by the movement, and `library/INTEGRATION.md` records
+the consequence, that two different cardio machines can look the same. A check is only as good as
+its ability to say which of the two it is holding.
+
+## 11. Limits
 
 - C1 is one person's private traffic, read by the author of the checks. The rubric is printed;
   applying it again by someone else is the cheapest check on the check.
@@ -533,9 +574,9 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
   builds are not identical and the difference is not reconciled here.
 - C2 is twenty questions from one site and one subject. The selection rules are written down and
   the script takes any quadruples file; it has not been run on another site.
-- E6 rests on one readable graded run out of four. The other three are a different shape, and
+- Experiment 6 rests on one readable graded run out of four. The other three are a different shape, and
   the statement about that shape is a derivation that was deliberately not built.
-- E5 is four cases over one small corpus and six regressions. Its per-kind counts are one and
+- Experiment 5 is four cases over one small corpus and six regressions. Its per-kind counts are one and
   two, which is enough to see which kinds are visible and not enough to quote as a rate.
 - C3 is five article pairs and C4 is sixty answers. The rates are reported with their counts
   because the intervals are wide.
@@ -544,20 +585,7 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
 - `trap` and `evidence` were not measured at all. Nothing here says they are weak; it says they
   are unproven, which is a different and more honest thing than a green.
 
-## The thread
-
-Every mistake in this document has the same shape: a piece of the record mistaken for a piece of
-the world. A grading label taken for a fact anchor. A citation's ordinal taken for a fact. A
-refusal recorded as the right answer. A note's title cut off and then reported as a note that says
-nothing. A rule about what counts as a case, applied only to the corpus it was written against.
-
-That is worth naming because each one looked like a detail of its own experiment, and none of them
-was visible from inside the experiment that contained it. The same shape turned up elsewhere in
-this programme: a size rule that could not tell a data file from a bundle, a name that could not
-tell a walk from a rower, a role invented from a warm-up. A check is only as good as its ability
-to say which of the two it is holding.
-
-## 11. Reproduction
+## 12. Reproduction
 
 ```console
 $ python3 research/e1.py path/to/transcripts              # availability, teeth, verdicts
