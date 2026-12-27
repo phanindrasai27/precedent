@@ -43,6 +43,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from precedent import checks, text as T                     # noqa: E402
+from precedent.checks import REFUSALS                        # noqa: E402
 from precedent.case import Case                             # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -71,6 +72,10 @@ def run_agent(notes: Path, question: str, dedupe: bool) -> dict:
     if out.returncode != 0:
         raise SystemExit(f"agent failed on {question!r}: {out.stderr[-400:]}")
     return json.loads(out.stdout)
+
+
+def is_refusal(answer: str) -> bool:
+    return any(m in (answer or "").lower() for m in REFUSALS)
 
 
 def facts_of(answer: str) -> list:
@@ -174,8 +179,19 @@ KINDS = [
 
 
 def measure_corpus(label: str, corpus: Path, dedupe: bool) -> dict:
-    baseline_runs = {q: run_agent(corpus, q, dedupe) for q in QUESTIONS}
-    cases = {q: case_for(q, baseline_runs[q]) for q in QUESTIONS}
+    all_runs = {q: run_agent(corpus, q, dedupe) for q in QUESTIONS}
+
+    # A case is only a case if the agent answered it. A refusal to a question its own corpus
+    # answers is a failure, and a failure recorded as the expectation passes by construction:
+    # that is the circularity of experiment 1 in the capture step. One question went this way,
+    # and it was invisible until a check that cannot run started making a case unproven.
+    dropped = [{"question": q, "why": "the agent refused it, so it is a failure case, not a "
+                                      "passing one"}
+               for q in QUESTIONS if is_refusal(all_runs[q]["answer"])]
+    kept = [q for q in QUESTIONS if q not in {d["question"] for d in dropped}]
+
+    baseline_runs = {q: all_runs[q] for q in kept}
+    cases = {q: case_for(q, baseline_runs[q]) for q in kept}
 
     baseline = {}
     for q, case in cases.items():
@@ -210,7 +226,8 @@ def measure_corpus(label: str, corpus: Path, dedupe: bool) -> dict:
                          "unaffected": len(cases) - len(affected),
                          "false_alarms": len([q for q in red if q not in affected]),
                          "moved": len(moved), "fired": fired, "detail": detail})
-    return {"label": label, "note": "", "baseline": baseline, "rows": rows}
+    return {"label": label, "note": "", "baseline": baseline, "rows": rows,
+            "dropped": dropped, "questions": len(kept)}
 
 
 def measure() -> dict:
@@ -219,7 +236,7 @@ def measure() -> dict:
         got = measure_corpus(label, path, dedupe)
         got["note"] = note
         out.append(got)
-    return {"corpora": out, "cases": len(QUESTIONS)}
+    return {"corpora": out, "cases": len(out[0]["baseline"]) if out else 0}
 
 
 def render(m: dict) -> str:
@@ -228,6 +245,8 @@ def render(m: dict) -> str:
         green = sum(1 for v in corpus["baseline"].values() if v["verdict"] == "pass")
         lines.append(f"e5  {corpus['label']}: {m['cases']} case(s), baseline green "
                      f"{green} of {m['cases']}  ({corpus['note']})")
+        for d in corpus["dropped"]:
+            lines.append(f"  dropped: {d['question']}  ({d['why']})")
         lines.append(f"  {'regression':<17}{'said before':<12}{'caught':<10}"
                      f"{'false alarms':<14}{'source moved':<14}checks that fired")
         for row in corpus["rows"]:

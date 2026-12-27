@@ -15,7 +15,7 @@ could run flagged 19 of 20 and 13 of 20 of the correct ones. What a keyless chec
 tell you whether an answer still rests on what the case was built on, which is the question a
 regression is.
 
-Measured on that job, on four passing cases: it catches a deleted passage on both cases that
+Measured on that job, on three passing cases: it catches a deleted passage on both cases that
 depend on it, raises no false alarm on the cases that do not, and is blind to a rule inverted in
 the source, because every string of the rule is still there. On a corpus that changes under it,
 it is wrong in both directions at once: a faithful reader that answers correctly about the new
@@ -346,7 +346,7 @@ with the list in front of them rather than a warning they scrolled past.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 119 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 120 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
@@ -360,5 +360,5 @@ precedent/_vendor/  the shared claim record and its two unit helpers, copied ver
 research/           the experiments behind docs/research.md, run against a corpus you supply
 examples/           a notes agent, its notes, the two imports that break it, and scan fixtures
 demo/run.py         the loop, once, with its numbers
-tests/              119 tests
+tests/              120 tests
 ```

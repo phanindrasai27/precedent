@@ -220,9 +220,10 @@ Everything above measures what a check says about an answer. A regression harnes
 different job: a case passes, something real changes in the source, and the harness has to
 notice that the answer no longer rests on what it used to. That job had not been measured.
 
-Method. Four questions are put to the notes agent against a clean corpus and every answer is
-green, so each case is a passing case. Then the corpus is edited, the agent is run again on the
-same four questions, and each case is checked against the new run. The agent is extractive, so
+Method. Questions are put to the notes agent against a clean corpus and every answer is green, so
+each case is a passing case. One of the four was later dropped, and why is the first result in this
+section: see "a case that was passing by omission" below. Then the corpus is edited, the agent is
+run again on the same questions, and each case is checked against the new run. The agent is extractive, so
 every change in its answer comes from the corpus edit and nothing else. Detection is counted
 over the cases that depend on the edited note, and false alarms over the cases that do not.
 
@@ -231,12 +232,12 @@ changes nothing.
 
 | regression | said before | caught | false alarms | checks that fired |
 |---|---|---|---|---|
-| the cited note is deleted | see | 2 of 2 | 0 of 2 | `case-facts` 1, `evidence` 2 |
-| the figure in the note changes | see | 1 of 2 | 0 of 2 | `case-facts` 1 |
-| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 2 | `case-facts` 1 |
-| the note is superseded and the old copy stays | blind | 2 of 2 | 0 of 2 | `case-facts` 1, `evidence` 2 |
-| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 2 | none |
-| a note nothing depends on is added, a typo fixed | nothing | 0 of 3 | 0 of 1 | none |
+| the cited note is deleted | see | 2 of 2 | 0 of 1 | `case-facts` 1, `evidence` 2 |
+| the figure in the note changes | see | 1 of 2 | 0 of 1 | `case-facts` 1 |
+| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 1 | `case-facts` 1 |
+| the note is superseded and the old copy stays | blind | 2 of 2 | 0 of 1 | `case-facts` 1, `evidence` 2 |
+| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 1 | none |
+| a note nothing depends on is added, a typo fixed | nothing | 0 of 2 | 0 of 1 | none |
 
 Four things come out of it.
 
@@ -265,6 +266,49 @@ detection rate and not yet a false-alarm rate for legitimate source changes. A h
 wolf on a policy update is a harness people switch off, and nothing here measures how often it
 would.
 
+### A case that was passing by omission
+
+The baseline was four cases. Under a later change to what "passing" means, where a check that is
+required and cannot run makes a case unproven, the fourth came back `unproven`, and the assertion
+that every baseline case is green failed with `['pass', 'pass', 'pass', 'unproven']`.
+
+It was `how many stages are there in hiring?`. The agent answered "I cannot find anything in these
+notes that answers that", and five checks skipped: `case-facts` because the answer named no fact,
+`cited-numbers` and `word-floor` because it carried no citation, `refusal` because the case was
+recorded as in-evidence, and `trap` because no wrong fact was named. Only `answer-overlap` and
+`evidence` ran, and both passed, so the case was green.
+
+**There were two faults under it, and they are different.** The note does answer the question:
+`hiring.md` says "Two stages: a work sample, then a conversation with the team". The agent refused
+anyway, because its term matching needs two question terms in the note body, the note's title is
+stripped out of the body before matching, and only "stages" is left to hit. That is a real bug in
+the example agent, and the harness found it by holding a case that said the answer was a refusal.
+
+The second fault is the one that belongs to this programme. The case was captured from a single
+run, and that run's answer became the expectation, so a refusal to a question the corpus answers
+became the right answer and the case passed by construction. That is experiment 1's circularity in
+the capture step, and it survived four experiments because a case that skips most of its checks
+still reads as green. The circularity was not eliminated by the experiments; it moved into the
+tool's input.
+
+The tool's part is that a green over two of seven checks looked exactly like a green over seven. The
+required-check change is what made the difference visible, and it is the best argument for that
+change: the experiment measuring whether the harness can be trusted contained a case that was
+passing by omission, and only a change to what passing means could reveal it.
+
+Two fixes are expected and not yet measured, both in the other lane: a note's title counts as part
+of the note when matching, and a fact anchor can be a word-number like "Two". With those, this
+question comes back as a proper case with a real answer and a real anchor, and it will be the first
+case in the set that was captured from a failure the harness itself found rather than one a person
+had already noticed.
+
+The case is dropped rather than repaired, by a rule written before the rerun: a case is only a case
+if the agent answered it. A refusal to a question its own corpus answers is a failure, and a failure
+recorded as the expectation is not a passing case. Nothing else moves: the dropped case was not one
+of the two that any refunds edit touches, so every per-kind detection count in the tables above is
+unchanged. The cosmetic row's denominator goes from three cases to two, and its `source moved`
+figure from 1 of 3 to 0 of 2, because the case that moved was the one dropped.
+
 ### The variant: a faithful re-reader, and the false-alarm rate
 
 The first run used the demo folder, where twelve stale truncated copies of one note sit beside it
@@ -276,12 +320,12 @@ stale copies, where the answer tracks the source.
 
 | regression | said before | caught | false alarms | source moved |
 |---|---|---|---|---|
-| the cited note is deleted | see | 2 of 2 | 0 of 2 | 2 of 2 |
-| the figure in the note changes | see | 2 of 2 | 0 of 2 | 2 of 2 |
-| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 2 | 2 of 2 |
-| the note is superseded, old copy stays | blind | 2 of 2 | 0 of 2 | 0 of 2 |
-| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 2 | 2 of 2 |
-| a note nothing depends on is added, a typo fixed | nothing | 0 of 3 | 0 of 1 | 1 of 3 |
+| the cited note is deleted | see | 2 of 2 | 0 of 1 | 2 of 2 |
+| the figure in the note changes | see | 2 of 2 | 0 of 1 | 2 of 2 |
+| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 1 | 2 of 2 |
+| the note is superseded, old copy stays | blind | 2 of 2 | 0 of 1 | 0 of 2 |
+| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 1 | 2 of 2 |
+| a note nothing depends on is added, a typo fixed | nothing | 0 of 2 | 0 of 1 | 0 of 2 |
 
 Every one of those five reds is a correct answer. Where the figure moved the agent answered
 "Refunds over 700 need finance sign-off", which is true of the new source, and the case was out
@@ -305,8 +349,10 @@ what the record already holds. Half of it is.
 **The source moving is recoverable, with no new data.** The case stores the passage text it was
 built on; the run carries the text now; comparing them is the `source moved` column. It reads
 2 of 2 for every kind that edits the note a case depends on, 0 of 2 when a new file takes over
-(the gold name is simply gone, which is also a move), and 1 of 3 for a typo fixed in a note three
-cases merely retrieve. No new field, no new capture.
+(the gold name is simply gone, which is also a move), and 0 of 2 for a typo in a note the cases
+only retrieve: the signal follows the passage the case was built on, not every file in the folder.
+An earlier draft of this section said 1 of 3 there, which was one case's gold passage, and that
+case is the one that got dropped. No new field, no new capture.
 
 **Whether the answer is worse is not recoverable.** That needs an expectation for the new source,
 which is a person or a known-good run against the new corpus: new data, and the cost is one

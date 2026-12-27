@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "precedent"
-version = "0.7.0"
+version = "0.8.0"
 description = "Turn one agent failure into a case that runs on every change. Keyless, no model, standard library only."
 readme = "README.md"
 requires-python = ">=3.10"

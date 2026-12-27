@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- One of the four baseline cases in experiment 5 was passing by omission: a refusal recorded as the
+  right answer, with five of seven checks skipping and the case green on the two that ran. A change
+  elsewhere, where a required check that cannot run makes a case unproven, is what surfaced it. The
+  case is dropped by a rule written before the rerun, the per-kind detection counts are unchanged,
+  and the finding is written into `docs/research.md` beside the numbers it affects.
+- `research/e5.py` drops a question whose answer is a refusal, and says so in its output.
+- 120 tests.
+
 ## 0.7.0
 
 - The precondition is now the first thing the README says: the harness is valid while the corpus

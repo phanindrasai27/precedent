@@ -34,6 +34,13 @@ class RegressionTest(unittest.TestCase):
         for label in ("imported", "notes"):
             self.assertEqual(row(self.result, label, "meaning-flipped")["caught"], 0)
 
+    def test_a_refused_question_is_dropped_rather_than_counted_as_a_case(self):
+        """A refusal recorded as the expectation passes by construction, so it is not a case."""
+        for c in self.result["corpora"]:
+            self.assertEqual(len(c["dropped"]), 1)
+            self.assertIn("hiring", c["dropped"][0]["question"])
+            self.assertNotIn(c["dropped"][0]["question"], c["baseline"])
+
     def test_a_cosmetic_change_raises_no_false_alarm(self):
         for label in ("imported", "notes"):
             self.assertEqual(row(self.result, label, "cosmetic")["false_alarms"], 0)
