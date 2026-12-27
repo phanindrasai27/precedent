@@ -283,7 +283,7 @@ against a different corpus can fail for a reason that is about the setup.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 86 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 101 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
@@ -297,5 +297,5 @@ precedent/_vendor/  the shared claim record and its two unit helpers, copied ver
 research/           the experiments behind docs/research.md, run against a corpus you supply
 examples/           a notes agent, its notes, the two imports that break it, and scan fixtures
 demo/run.py         the loop, once, with its numbers
-tests/              86 tests
+tests/              101 tests
 ```
