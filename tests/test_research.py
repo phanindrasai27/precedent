@@ -1,6 +1,6 @@
 import unittest
 
-from research import e1, e2, e3, e4
+from research import e1, e2, e3, e4, e7, e8
 from precedent import text as T
 
 
@@ -61,8 +61,67 @@ def _proposal():
     )
 
 
-if __name__ == "__main__":
-    unittest.main()
+_MEASURED: dict = {}
+
+
+def measured(name: str, fn):
+    """Run each experiment once for the whole suite: they run the agent on the shipped corpora."""
+    if name not in _MEASURED:
+        _MEASURED[name] = fn()
+    return _MEASURED[name]
+
+
+class EvidenceTest(unittest.TestCase):
+    """E7: the retrieval check, on a gold written before the runs and a person's reading."""
+
+    def setUp(self):
+        self.m = measured("e7", e7.measure)
+
+    def test_the_gold_is_not_taken_from_the_run(self):
+        self.assertEqual(self.m["with_gold"], 12)
+        self.assertEqual(self.m["wrong"], 3)
+
+    def test_it_catches_the_answer_whose_note_was_never_retrieved(self):
+        self.assertEqual(self.m["caught"], 1)
+
+    def test_it_passes_wrong_answers_that_still_retrieved_the_note(self):
+        """The finding, pinned: retrieval succeeded and the agent answered from another passage."""
+        self.assertEqual(self.m["green_while_wrong"], 2)
+
+    def test_it_flags_a_right_answer_that_came_from_a_copy(self):
+        self.assertEqual(self.m["false_alarms"], 1)
+        self.assertEqual(self.m["passed_right"], 8)
+
+    def test_a_recorded_run_is_checked_without_running_an_agent(self):
+        rows = {r["run"]: r for r in self.m["recorded"]}
+        self.assertEqual(rows["import.jsonl"]["evidence"], "fail")
+        self.assertEqual(rows["approve-stale.jsonl"]["evidence"], "pass")
+        self.assertEqual(rows["refusal.jsonl"]["evidence"], "skip")
+
+
+class TrapTest(unittest.TestCase):
+    """E8: named wrong facts written before any run, and what the trap does with them."""
+
+    def setUp(self):
+        self.m = measured("e8", e8.measure)
+
+    def test_it_fires_on_every_answer_that_repeats_the_wrong_fact(self):
+        self.assertEqual(self.m["teeth"], self.m["items"])
+
+    def test_it_never_fires_on_the_right_answer(self):
+        self.assertEqual(self.m["control_pass"], self.m["items"])
+
+    def test_it_misses_most_wrong_facts_written_in_other_words(self):
+        self.assertEqual(self.m["paraphrase"], 2)
+
+    def test_a_number_written_another_way_is_caught_after_the_fix(self):
+        self.assertEqual(self.m["form"], self.m["form_n"])
+        self.assertEqual(self.m["form_old"], 0)
+
+    def test_it_fires_on_a_right_answer_that_reports_the_old_fact(self):
+        """The finding, pinned: the fact check passes that answer and the trap does not."""
+        self.assertEqual(self.m["history"], self.m["history_n"])
+        self.assertEqual(self.m["history_facts"], self.m["history_n"])
 
 
 class FactsTest(unittest.TestCase):

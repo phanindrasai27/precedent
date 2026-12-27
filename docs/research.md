@@ -1,6 +1,6 @@
 # What a keyless check can prove about an agent
 
-A negative result, measured. Six experiments, five corpora that the checks had no hand in
+A negative result, measured. Eight experiments, seven corpora that the checks had no hand in
 building, and one conclusion that survives them: a keyless, model-free check cannot tell a
 correct answer from a wrong one on data it has not seen. What it can do is tell you whether an
 answer still rests on what the case was built on.
@@ -11,7 +11,7 @@ small evaluation tools in this programme: `precedent`, `basis`, `undone`, `vault
 
 ## Abstract
 
-Seven keyless checks were put through six experiments, each with its bar fixed before it ran.
+Seven keyless checks were put through eight experiments, each with its bar fixed before it ran.
 Five of the seven cannot run at all on conversational answers: no citations, no retrieved
 passages, no gold id, no named wrong fact. The two that can run flag most correct answers
 written by other people (19 of 20, and 13 of 20), so their detection rates are an artefact of
@@ -37,6 +37,14 @@ inability to tell a stale case from a broken agent, is the failure mode that get
 switched off. The conclusion is that this class of tool is a regression harness and
 not a correctness oracle, and that the difference is worth stating in the tool rather than
 discovered by its users.
+
+The two checks the first version of this paper called unmeasured are measured here (section 7).
+Neither can be a gate. The retrieval check names the cause of a failure only when the cause is
+absence: on twelve runs it caught 1 of 3 wrong answers and passed 2 of 3, because the note that
+answers the question was in the set and the agent answered from another passage. The trap is a
+string test with a person's named fact: it fires on 7 of 7 answers that repeat the string, misses
+5 of 7 paraphrases, and flags 7 of 7 right answers that report the old fact as history, which is
+the same answer shape it exists to catch.
 
 ## 1. The question
 
@@ -97,6 +105,8 @@ Five corpora were used, none of them built by the author of the checks.
 | C3, paraphrases | 5 Wikipedia articles paired with their Simple English counterparts, fetched 27 December 2026, 117 sentences | two articles on one subject, written independently by different editors |
 | C4, ordinary answers | 60 answers from C2 | prose that was never meant to be a refusal or a support claim |
 | C5, a case set and its corpus | four passing cases over `examples/imported` at commit `68a01cd`, plus six edits to that corpus | the edits are declared as visible or blind before the run, and the agent is extractive, so the answer changes only because the corpus did |
+| C6, a gold table and three corpora | fifteen fresh runs over `examples/notes`, `examples/imported` and `examples/stale`, five questions, plus the five recorded runs in `examples/runs` | the note that answers each question is named from the corpus in `research/gold.jsonl`, written before any run, not taken from the run |
+| C7, near-miss pairs | seven questions on the shipped notes, each with a current note and a superseded one, the wrong fact written down before any run | the wrong answers are produced by the extractive agent from the superseded note alone; the wrong facts are knowledge, and section 7.2 says what that costs |
 
 The bar, fixed before any result:
 
@@ -106,7 +116,9 @@ The bar, fixed before any result:
   all. A check that always skips is not a check.
 
 These numbers are a judgement, and they are the author's. They are stated here rather than
-after the results so the results can be read against them.
+after the results so the results can be read against them. The same bar applies to C6 and C7, and
+neither reaches twenty of each, so neither can make its check a gate on this evidence. What
+section 7 reports is what each check does, and where it goes green while wrong.
 
 ## 4. Results
 
@@ -471,7 +483,120 @@ even a correct derivation of met from the two columns leaves every proposal unan
 expected number for that shape, stated before anybody builds it, is zero keepable proposals, and
 the nearest available proxy, naming `flagged` directly, gave exactly zero out of twenty.
 
-## 7. What survives
+## 7. The two checks that were claims
+
+Sections 1 to 6 measured five checks and left two. `trap` was "unmeasured. It cannot be derived
+without circularity, so it needs a person's named wrong fact, and no corpus of those exists here".
+`evidence` was "unmeasured. It is deterministic and the only true retrieval check, and it has never
+been run against a set of runs with gold files recorded". Both sentences were the admission that
+part of the family was a claim rather than a check. Both are measured here, and both come out
+narrower than their names.
+
+The bar is the one fixed in section 3. Neither corpus reaches twenty of each, so neither check can
+be a gate on this evidence. What follows is what each check does, and where it goes green while
+wrong.
+
+### 7.1 `evidence`: the note was in the set
+
+Two things were missing, and neither was a corpus.
+
+**The gold.** Experiment 5 took it from the run's own first used passage, so the check was scored
+against the artefact it checks: a run that retrieved nothing would still have passed its own gold.
+`research/gold.jsonl` names the note that answers each question from the corpus, written down
+before any run. Experiment 5 now reads its gold from that file, and every count in section 5 is
+unchanged, which is the check that this was a fix and not a re-scoring.
+
+**The run.** A recorded transcript carries the passages it retrieved, but the check read only an
+agent's `used` list, so it skipped on every recorded run. It now reads both. The five runs in
+`examples/runs` can be checked without running an agent, and one of them is a retrieval failure
+that no fresh run was needed to find.
+
+The corpus is the three folders the repository ships: `notes` (clean), `imported` (twelve
+truncated copies of one note) and `stale` (a superseded 2024 policy beside the current note). Five
+questions, one of them out-of-evidence, so fifteen fresh runs. Each answer is labelled right or
+wrong against the current note by the rubric in `research/e7.py`, written before the labels were
+applied: right when the sentence it quotes answers the question as the current note answers it,
+wrong when it quotes a superseded or truncated copy, or drops the fact the question asks for.
+
+Of the twelve runs that have a gold:
+
+| | answer right | answer wrong |
+|---|---|---|
+| the gold was retrieved | 8 | 2 |
+| the gold was not retrieved | 1 | 1 |
+
+- **It caught 1 of 3 wrong answers.** The one it caught is the near-duplicate import: the agent
+  retrieved three truncated copies and never the note the case names.
+- **It passed 2 of 3 wrong answers.** Both are the stale corpus: the current note was retrieved
+  second and the agent answered from the superseded one. Retrieval succeeded, the answer did not
+  rest on what was retrieved, and this check has nothing to say about that.
+- **It flagged 1 of 9 right answers.** On the imported corpus the agent answers "how much can the
+  support lead approve" correctly from a truncated copy whose name is not the gold's. The check
+  compares file names, so a right answer from a copy is a missing passage.
+
+The five recorded runs say the same thing without an agent: `clean` and `approve-clean` pass,
+`import` fails and is the failure it should be, `approve-stale` passes with a wrong answer, and
+`refusal` skips for want of a gold.
+
+**What it is.** The passage the case names was in the set the run retrieved. That is a fact about
+retrieval, and it is the only check here that can name a retrieval failure as a retrieval failure.
+It is not a statement that the answer rests on that passage, and on this corpus it went green on
+2 of 3 wrong answers because the right note was present and unused.
+
+### 7.2 `trap`: a named fact, compared as a string
+
+A trap cannot be derived. Derived from the pair being scored, it fires by construction (section
+2). Derived from the wrong answer, it fires on that answer by construction. So it needs a person's
+named wrong fact, and the question was whether a corpus of those can exist without the person who
+builds it also being the person who knows the answer the check is supposed to catch.
+
+It can, in the only sense that matters, and the distinction is worth stating. A named wrong fact
+is knowledge: whoever writes "250" down knows the right answer is 500, and no design removes that.
+What the design has to avoid is deriving the wrong fact from the answer being scored, because that
+is what makes the number meaningless. `research/e8.py` writes seven wrong facts down before any
+run, one per superseded fact, and the wrong answer is produced afterwards by the extractive agent
+from the superseded note alone. The builder knows the answer; the builder does not read the answer
+before naming the fact.
+
+The corpus is seven questions on the shipped notes, each with a current note and a superseded one
+that states one fact differently: 250 for 500 in both refund questions, three stages for two,
+triples for doubles, 25 for 29, 9,000 for 12,000, and two retries for three.
+
+| | now | before this change |
+|---|---|---|
+| fires on the answer that repeats the named fact | 7 of 7 | 6 of 7 |
+| passes the right answer | 7 of 7 | 7 of 7 |
+| a wrong fact in other words | 2 of 7 | 2 of 7 |
+| a number written another way | 2 of 2 | 0 of 2 |
+| a right answer that reports the old fact | 7 of 7 | 6 of 7 |
+
+**It had the defect `case-facts` was fixed for.** The check compared substrings, so a case naming
+`9000` stayed green on an answer that said `9,000`, and a case naming `three` stayed green on `3
+stages`. Section 4.5 reports the same defect in the fact check, fixed there and not here. It is
+fixed here now: a fact that is itself a number is compared as a number, and a count written as a
+word is compared with its digits. The measurement went from 0 of 2 to 2 of 2 on the two number
+forms. The fix is not free: the same change raised the firing on a right answer that reports the
+old figure from 6 to 7 of 7, because 9,000 in that answer is now recognised as the fact it is.
+
+**The one thing it does that nothing else does is also the thing it gets wrong.** A near-miss case
+exists to catch an answer that carries the right fact and the wrong one: "Anything under 500 can
+be approved by the support lead, and the 2024 policy said 250." The fact check passes that line,
+because every fact the case names is present, and only the trap fires. Measured across the seven
+items, a right answer that also reports the old figure is flagged 7 of 7, and the fact check
+passes 7 of 7 of them. So the trap cannot tell a wrong fact asserted from a wrong fact reported.
+Both are the same string, and the question the README asks of this check ("does the answer repeat
+a wrong fact the case names") is broader than what it measures ("contains the string"). The
+check's own failure line now says "contains" rather than "repeated", because that is what it can
+see.
+
+**And it cannot see the fact in other words.** Five of seven paraphrases pass it: "goes up
+threefold" is not "triples", "two hundred and fifty" is not "250". The two it caught kept the word.
+
+**What it is.** A string test with a person's named fact. It earns its place on a mixed answer,
+where every other check passes and the wrong value is still there. It cannot be a gate, and a case
+that names a wrong fact is only safe where the right answer does not mention that fact at all.
+
+## 8. What survives
 
 | check | verdict |
 |---|---|
@@ -480,8 +605,8 @@ the nearest available proxy, naming `flagged` directly, gave exactly zero out of
 | `answer-overlap` | survives only as a floor: 7 of 20 correct alternatives passed, but a question cleared the floor 1 time in 25, so it does catch "this is not even an answer to the question" |
 | `word-floor` (support's coverage half) | fails: passes inverted meaning 44 times out of 44, rejects 11% of faithful paraphrases |
 | `refusal` | fails both ways: 23% of ordinary answers match a phrase, 60% of real refusals do |
-| `trap` | unmeasured. It cannot be derived without circularity, so it needs a person's named wrong fact, and no corpus of those exists here |
-| `evidence` | unmeasured. It is deterministic and the only true retrieval check, and it has never been run against a set of runs with gold files recorded |
+| `trap` | measured and narrow: fires on 7 of 7 answers that repeat the named string, misses 5 of 7 paraphrases, and flags 7 of 7 right answers that report the old fact. A string test with a person's named fact, not a correctness check (section 7.2) |
+| `evidence` | measured: caught 1 of 3 wrong answers, passed 2 of 3 whose gold was retrieved and not used, and flagged 1 of 9 right answers that came from a copy. It says whether the named note was in the set, not whether the answer rests on it (section 7.1) |
 
 One thing survives as a whole rather than as a part: the harness notices a removed passage and a
 changed figure on the cases that depend on them, and raises no false alarm on the ones that do
@@ -497,7 +622,7 @@ its name implies, and the narrowing is always the same one:
 What survives without qualification is exactly what compares an exact string to an exact
 source: a number, an id. That is a regression harness, and it is worth having.
 
-## 8. What would falsify this
+## 9. What would falsify this
 
 The claim is not "keyless checks are impossible". It is narrower, and these would break it:
 
@@ -521,8 +646,12 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
 5. **Two readers agreeing on the labels.** If independent readers disagree about whether an
    answer was wrong, the label is not stable enough to score anything, and the corpus has to be
    built differently: failures named by whoever noticed them, with the wrong value written down.
+6. **A corpus of wrong facts that real answers contained.** Section 7.2 measures the trap on wrong
+   facts written before the run. If a fact named from one person's answer caught the same wrong
+   fact in another person's words, the limitation there would be a limitation of that corpus and
+   not of the check. Nothing here tests it, and it is the cheapest missing experiment.
 
-## 9. What the field should conclude
+## 10. What the field should conclude
 
 1. **A tool that replays captured failures is a regression harness.** Say so in the first
    paragraph. The failure mode of not saying so is specific: users read "checks" as "correctness"
@@ -543,13 +672,15 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
    experiment 2 used. Nobody publishes this corpus, and until someone does, claims about
    keyless checkers rest on the author's own answers.
 
-## 10. The thread
+## 11. The thread
 
 The mistakes in this document have two shapes. The common one is a check measuring something
 other than what its name claimed: `case-facts` measures whether an answer came back to a case's
 facts, not whether it is right; the support floor measures which words are present, not whether the
 sentence means them; `refusal` measures whether a phrase appears, not whether the agent declined;
-`evidence` measures whether the gold source file is in the retrieved set, not whether the answer rests on it.
+`evidence` measures whether the gold source file is in the retrieved set, not whether the answer rests on it;
+`trap` measures whether a wrong string is present, not whether the answer asserted it, which is why it
+flags a right answer that reports the old figure as readily as a wrong one that repeats it.
 Each is a narrower question wearing a broader name, and the numbers here answer the narrow question.
 
 The second shape is a piece of the record mistaken for a piece of the world: a grading label taken
@@ -565,7 +696,7 @@ is decided by the words in a name rather than by the movement, and `library/INTE
 the consequence, that two different cardio machines can look the same. A check is only as good as
 its ability to say which of the two it is holding.
 
-## 11. Limits
+## 12. Limits
 
 - C1 is one person's private traffic, read by the author of the checks. The rubric is printed;
   applying it again by someone else is the cheapest check on the check.
@@ -582,10 +713,19 @@ its ability to say which of the two it is holding.
   because the intervals are wide.
 - Everything is English, and every corpus is prose. Tables, code and structured output were not
   measured, and a check that compares numbers may well do better there.
-- `trap` and `evidence` were not measured at all. Nothing here says they are weak; it says they
-  are unproven, which is a different and more honest thing than a green.
+- C6 is one agent, three corpora and five questions, and the labels are the author's reading of
+  fifteen answers. The two checks it measures get counts of one and two, not rates.
+- C7 is authored for the purpose. It gives the trap's mechanics and its two failure modes, and it
+  is not a detection rate: no corpus of wrong facts that real answers actually contained exists
+  here. C1 holds two, and naming them from the answers that carried them is the circularity in
+  section 2.
+- `evidence` compares file names. A gold that is renamed, or a copy that carries the same
+  sentence, is a missing passage to it, and section 7.1 measures one right answer flagged that
+  way. Comparing passage text instead would pass a truncated copy, which is worse.
+- The trap's number comparison is still a comparison of exact values. It cannot see 9,000 written
+  as "nine thousand", and it cannot tell a fact asserted from a fact reported.
 
-## 12. Reproduction
+## 13. Reproduction
 
 ```console
 $ python3 research/e1.py path/to/transcripts              # availability, teeth, verdicts
@@ -595,10 +735,13 @@ $ python3 research/e3.py articles.jsonl                   # the two halves of su
 $ python3 research/e4.py answers.jsonl --refusals labelled.jsonl
 $ python3 research/e5.py --detail                          # regressions under a passing case
 $ python3 research/e6.py --run graded.jsonl --proposals propose-output.txt --truth-field exact
+$ python3 research/e7.py --detail                          # the retrieval check, gold named from the corpus
+$ python3 research/e8.py --detail                          # named wrong facts, and what the trap does with them
 ```
 
 C2's twenty question ids and links are in `research/e2-sources.txt`; the answers are not copied
-into this repository. C3 is two API calls per topic to Wikipedia and Simple English Wikipedia.
+into this repository. E7 and E8 run the notes agent on the folders the repository ships, so both
+reproduce with no network and no fixture outside the tree; E7's gold is `research/gold.jsonl`. C3 is two API calls per topic to Wikipedia and Simple English Wikipedia.
 C1 is private and will not be published, so its numbers cannot be reproduced from here; the
 script and the rubric run on any folder of transcripts, which is the part that transfers.
 

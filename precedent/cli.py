@@ -177,7 +177,7 @@ def cmd_check(args) -> int:
             if note:
                 moved.append(note)
         else:
-            results.append(checks.check(case, case.observed, []))
+            results.append(checks.check(case, case.observed, [], case.evidence))
 
     failed = [r for r in results if r.verdict == "fail"]
     passed = [r for r in results if r.verdict == "pass"]

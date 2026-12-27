@@ -253,28 +253,61 @@ def _refusal(case: Case, answer: str) -> CheckResult:
                        0, 1, "cases", (answer_sentences(answer) or [""])[0])
 
 
+def _carries_wrong_fact(answer: str, fact: str) -> bool:
+    """Whether the answer repeats this fact, in the forms a fact is written in.
+
+    A wrong fact is still compared as a string, but a fact that is itself a number is compared
+    as a number: 9,000 and 9000 are one fact, and so are two and 2. The first version of this
+    check compared only substrings, so a case that named 9000 stayed green on an answer that
+    said 9,000, which is the same defect `case-facts` was fixed for (docs/research.md,
+    experiment 8). A fact that is a phrase, or a number inside a phrase, is compared as the
+    string it is; widening that would fire on answers that merely contain the number.
+    """
+    if fact.lower() in answer.lower():
+        return True
+    if re.search(r"[a-z]", fact, re.I):
+        # a phrase, or a number attached to letters like 2am: the string is the fact
+        word = fact.strip().lower()
+        value = T.WORD_NUMBER_VALUE.get(word)
+        return bool(value is not None and str(value) in T.numbers(answer))
+    want = T.numbers(fact)
+    return bool(want) and all(n in T.numbers(answer) for n in want)
+
+
 def _trap(case: Case, answer: str) -> CheckResult:
     traps = case.expected.get("must_not_contain") or []
     if not traps:
         return CheckResult("trap", "skip", "the case names no wrong fact to watch for",
                            unit="traps")
-    hit = [t for t in traps if t.lower() in answer.lower()]
+    hit = [t for t in traps if _carries_wrong_fact(answer, t)]
     if hit:
-        return CheckResult("trap", "fail", f"repeated the wrong fact {hit[0]!r}",
+        return CheckResult("trap", "fail", f"contains the wrong fact {hit[0]!r}",
                            len(traps) - len(hit), len(traps), "traps")
     return CheckResult("trap", "pass", "no named wrong fact appears",
                        len(traps), len(traps), "traps")
 
 
-def _evidence(case: Case, used: list) -> CheckResult:
+def _evidence(case: Case, used: list, evidence: list = None) -> CheckResult:
+    """Was the passage that answers the question in the run's retrieved set.
+
+    The set is what the agent said it used plus the passages the run carries. A recorded
+    transcript already holds them, so this check runs on a recorded run as well as under
+    `--agent`; before, it read only the agent's own `used` list and skipped on every recorded
+    run, which is why it had never been measured against one (docs/research.md, experiment 7).
+    """
     gold = case.expected.get("gold") or ""
     if not gold:
         return CheckResult("evidence", "skip", "the case does not name the passage that answers it",
                            unit="passages")
-    if not used:
+    retrieved = [str(u) for u in (used or [])]
+    for e in (evidence or []):
+        source = str(e.get("source") or "") if isinstance(e, dict) else ""
+        if source:
+            retrieved.append(source)
+    if not retrieved:
         return CheckResult("evidence", "skip",
                            "the run did not record which passages it retrieved", unit="passages")
-    ok = any(gold == u or gold in u for u in used)
+    ok = any(gold == u or gold in u for u in retrieved)
     return CheckResult("evidence", "pass" if ok else "fail",
                        f"the passage that answers it {'was' if ok else 'was not'} retrieved",
                        1 if ok else 0, 1, "passages")
@@ -285,7 +318,7 @@ def check(case: Case, answer: str, used=None, evidence=None) -> CaseResult:
     by_id = ({str(e["id"]): e for e in evidence if e.get("id")} if evidence else None)
     checks = [_case_facts(case, answer), _answer_overlap(case, answer),
               _cited_numbers(case, answer, by_id), _word_floor(case, answer, by_id),
-              _refusal(case, answer), _trap(case, answer), _evidence(case, used)]
+              _refusal(case, answer), _trap(case, answer), _evidence(case, used, evidence)]
     fails = [c for c in checks if c.verdict == "fail"]
     passes = [c for c in checks if c.verdict == "pass"]
     verdict = "fail" if fails else ("pass" if passes else "unproven")

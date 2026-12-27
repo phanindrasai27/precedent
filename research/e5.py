@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from precedent import checks, text as T                     # noqa: E402
 from precedent.checks import REFUSALS                        # noqa: E402
 from precedent.case import Case                             # noqa: E402
+from research.e7 import gold_for                             # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 AGENT = ROOT / "examples" / "notes_agent.py"
@@ -118,7 +119,10 @@ HAND_FACTS = {"what happens if the error rate doubles after a deploy?": ["double
 
 
 def case_for(question: str, run: dict) -> Case:
-    gold = run["used"][0] if run.get("used") else ""
+    # The gold is the note the corpus says answers the question, not the first note this run
+    # happened to use. Taking it from the run scored `evidence` against the artefact it checks,
+    # which is the circularity experiment 1 rejects (docs/research.md, experiment 7).
+    gold = gold_for(question)
     return Case(
         id="e5-" + "-".join(re.findall(r"[a-z0-9]+", question.lower())[:4]),
         created="", klass="in-evidence", failure="wrong-answer",

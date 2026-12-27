@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.10.0
+
+- The two checks the paper called unmeasured are measured, and both are narrower than their names.
+- `evidence`: the gold was taken from the run's own first used passage in experiment 5, so the
+  check was scored against the artefact it checks. `research/gold.jsonl` now names the note that
+  answers each question from the corpus, before any run, and experiment 5 reads it from there with
+  every count unchanged. The check also reads the passages a recorded run already carries, so the
+  five runs in `examples/runs` can be checked without an agent, so a recorded re-check can now
+  come back red on `evidence` where it used to skip. On twelve runs with a gold it
+  caught 1 of 3 wrong answers, passed 2 of 3 whose gold was retrieved and not used, and flagged 1
+  of 9 right answers that came from a copy.
+- `trap`: seven named wrong facts written before any run, one per superseded note, with the wrong
+  answer produced afterwards by the extractive agent. It fires on 7 of 7 answers that repeat the
+  named fact and passes 7 of 7 right answers. It had the defect `case-facts` was fixed for: a fact
+  that is a number is now compared as a number, so 9000 matches 9,000 and three matches 3 (0 of 2
+  to 2 of 2). The fix also raised the firing on a right answer that reports the old figure from 6
+  to 7 of 7, and 5 of 7 wrong facts written in other words still pass it.
+- Neither check can be a gate on this evidence; `docs/research.md` section 7 says what each one is.
+- `research/e7.py`, `research/e8.py`, `tests/test_checks.py`, `tests/test_research.py`.
+- 176 tests.
+
 ## 0.9.0
 
 - Experiment 6: can a graded run become a case? Four graded runs in the family and one file that

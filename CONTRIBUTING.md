@@ -24,6 +24,6 @@ and the case file together in one pull request, and say which check caught it.
 ## Running the checks
 
 ```bash
-make test     # 159 tests, no dependencies
+make test     # 176 tests, no dependencies
 make demo     # the loop end to end, writes demo/out/transcript.txt
 ```

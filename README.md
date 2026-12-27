@@ -256,12 +256,23 @@ written for the purpose, the kind a generating agent produces by mixing two note
 ```
 Anything under 500 can be approved by the support lead, and the 2024 policy said 250.
 
-with the trap      fail    fact pass, overlap pass, trap fail: repeated the wrong fact '250'
+with the trap      fail    fact pass, overlap pass, trap fail: contains the wrong fact '250'
 without the trap   pass    every check that ran passed
 ```
 
 The fact check is satisfied by that line. Only the trap catches it. That is the check earning
 its place, and the demo prints both runs so the difference is not a claim.
+
+### What that costs, measured
+
+The same answer shape is the trap's failure. A right answer that reports the old figure ("up from
+250") is the same string as one that asserts it, and the trap fires on both: on seven named wrong
+facts it flagged 7 of 7 of those answers while the fact check passed 7 of 7 of them, and it
+missed 5 of 7 wrong facts written in other words. The retrieval check has the same shape of limit
+in the other direction: it caught 1 of 3 wrong answers and passed 2 of 3, because the note that
+answers the question was in the set and the agent answered from another passage. Both are
+measured in `docs/research.md` section 7, with the corpora in `research/e7.py` and
+`research/e8.py`; neither check can be a gate on that evidence, and the paper says so.
 
 ## What a case is
 
@@ -290,7 +301,7 @@ invents one, and it never judges whether the right answer is right.
 | `cited-numbers` | is every number in a cited sentence in the passage it cites | yes, if the answer carries no citations |
 | `word-floor` | are most of a cited sentence's words somewhere in that passage | yes, if the answer carries no citations |
 | `refusal` | on a question the passages do not answer, did it say so | yes, on any other kind of case |
-| `trap` | does the answer repeat a wrong fact the case names | yes, if the case names no wrong fact |
+| `trap` | does the answer contain a wrong fact the case names | yes, if the case names no wrong fact |
 | `evidence` | did the run retrieve the passage that answers it | yes, if the case names no gold passage |
 
 A skip is never a pass. Seven checks that all skip make the case `unproven`, not green.
@@ -427,7 +438,7 @@ with the list in front of them rather than a warning they scrolled past.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 159 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 176 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 

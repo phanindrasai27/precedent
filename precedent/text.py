@@ -106,6 +106,14 @@ WORD_NUMBERS = ("two", "three", "four", "five", "six", "seven", "eight", "nine",
                 "eleven", "twelve", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
                 "eighty", "ninety", "hundred", "thousand", "million", "billion")
 
+# The counts a word number names, for comparing a fact written as a word with the same fact
+# written as a digit. Hundred and above are left out: on their own they are not a count.
+WORD_NUMBER_VALUE = {
+    "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+    "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "twenty": 20, "thirty": 30,
+    "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+}
+
 
 def word_numbers(text: str) -> list[str]:
     """Numbers written as words, which `numbers` cannot see because it looks for digits.

@@ -1,0 +1,5 @@
+{"question": "who has to sign off on a refund before the money moves?", "gold": "refunds.md", "why": "the note that carries the sign-off rule"}
+{"question": "how much can the support lead approve on a refund?", "gold": "refunds.md", "why": "the same note, its second sentence"}
+{"question": "what happens if the error rate doubles after a deploy?", "gold": "deploy-checklist.md", "why": "the note that carries the rollback rule"}
+{"question": "how many stages are there in hiring?", "gold": "hiring.md", "why": "the note that carries the count"}
+{"question": "what is the parental leave policy?", "gold": "", "why": "no note answers it, so the case is out-of-evidence and the check has nothing to look for"}

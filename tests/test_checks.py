@@ -135,6 +135,53 @@ class ClassSpecificTest(unittest.TestCase):
         self.assertEqual(by_name(checks.check(make(), "x [1]"))["evidence"].verdict, "skip")
 
 
+class TrapFormTest(unittest.TestCase):
+    """A fact that is a number is compared as a number; a phrase is still a string."""
+
+    def test_a_number_with_a_comma_is_the_same_wrong_fact(self):
+        case = make(must_not_contain=("9000",))
+        result = checks.check(case, "The 2026 budget is 9,000 dollars. [1]")
+        self.assertEqual(by_name(result)["trap"].verdict, "fail")
+
+    def test_a_count_written_as_a_word_matches_its_digits(self):
+        case = make(must_not_contain=("three",))
+        result = checks.check(case, "3 stages: a work sample, then a conversation. [1]")
+        self.assertEqual(by_name(result)["trap"].verdict, "fail")
+
+    def test_a_number_inside_a_phrase_is_not_widened(self):
+        """A person who names "over 250" named a phrase, not every answer containing 250."""
+        case = make(must_not_contain=("over 250",))
+        result = checks.check(case, "Anything under 250 can be approved by the support lead. [1]")
+        self.assertEqual(by_name(result)["trap"].verdict, "pass")
+
+    def test_a_wrong_fact_in_other_words_is_not_caught(self):
+        """The limit, pinned: the check compares a string, and a paraphrase is not that string."""
+        case = make(must_not_contain=("triples",))
+        result = checks.check(case, "Roll back if the error rate goes up threefold. [1]")
+        self.assertEqual(by_name(result)["trap"].verdict, "pass")
+
+
+class EvidenceRecordedTest(unittest.TestCase):
+    """A recorded run carries the passages it retrieved, so the check can run on it."""
+
+    def test_the_passages_a_recorded_run_carries_are_read(self):
+        case = make(evidence=[{"id": "1", "source": "refunds.md",
+                               "text": "Refunds over 500 need finance sign-off."}])
+        result = checks.check(case, case.observed, [], case.evidence)
+        self.assertEqual(by_name(result)["evidence"].verdict, "pass")
+
+    def test_a_recorded_run_that_retrieved_only_a_copy_fails(self):
+        case = make()
+        result = checks.check(case, case.observed, [], case.evidence)
+        self.assertEqual(by_name(result)["evidence"].verdict, "fail")
+        self.assertIn("was not", by_name(result)["evidence"].detail)
+
+    def test_no_recorded_passages_is_still_a_skip(self):
+        case = make(evidence=[])
+        result = checks.check(case, case.observed, [], [])
+        self.assertEqual(by_name(result)["evidence"].verdict, "skip")
+
+
 class VerdictTest(unittest.TestCase):
     def test_one_failure_makes_the_case_fail(self):
         self.assertEqual(checks.check(make(), "Refunds need sign-off. [1]").verdict, "fail")
