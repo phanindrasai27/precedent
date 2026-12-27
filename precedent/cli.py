@@ -28,12 +28,15 @@ def _state(args) -> Path:
 
 
 def _print_result(result) -> None:
-    mark = {"pass": "pass", "fail": "FAIL", "unproven": "????"}[result.verdict]
+    mark = {"pass": "pass", "fail": "FAIL", "unproven": "UNPROVEN"}[result.verdict]
     print(f"  {mark}  {result.case_id}  ({result.klass})")
     if result.error:
         print(f"        error    {result.error}")
     for c in result.checks:
-        print(f"        {c.name:<8} {c.verdict:<5} {c.detail}")
+        # A required check that did not run is the reason the case is unproven, so it is
+        # named as that rather than as a neutral skip.
+        state = "not checked" if c.verdict == "skip" and c.required else c.verdict
+        print(f"        {c.name:<8} {state:<11} {c.detail}")
         if c.sentence:
             print(f"                 > {c.sentence}")
 
@@ -52,6 +55,16 @@ def cmd_add(args) -> int:
         gold=args.gold,
         min_overlap=args.min_overlap,
     )
+    if not case.expected["must_contain"] and case.klass != "out-of-evidence" and not args.allow_unchecked:
+        # A case with no fact anchor can only be checked by word overlap, which is a
+        # similarity check. Saying that at capture time is cheaper than a green claim later.
+        print("no fact anchor: this case would be checked by word overlap only, which is a "
+              "similarity check, not a fact check.", file=sys.stderr)
+        print("add one with --must-contain <the fact that makes the answer right>, or pass "
+              "--allow-unchecked to keep it and have the claim say the fact check did not run.",
+              file=sys.stderr)
+        print(f"nothing written: {case.id} was not saved", file=sys.stderr)
+        return 2
     path = case_mod.save(case, _state(args))
     print(f"case {case.id}")
     where = f"turn {run.turn} of {run.turns}" if run.turns > 1 else "the only turn"
@@ -67,7 +80,7 @@ def cmd_add(args) -> int:
         if case.expected["derived"]:
             print("            derived from the right answer; edit the case file if one is only phrasing")
     else:
-        print("  no fact anchors: the fact check will be skipped, not passed")
+        print("  no fact anchor: kept with --allow-unchecked, so the fact check will not run")
     print(f"  written   {path}")
     return 0
 
@@ -350,6 +363,8 @@ def main(argv=None) -> int:
     add.add_argument("--why", default="", help="what went wrong, in the words of whoever saw it")
     add.add_argument("--gold", default="", help="the passage id that answers the question")
     add.add_argument("--min-overlap", type=float, default=0.5)
+    add.add_argument("--allow-unchecked", action="store_true",
+                     help="keep a case with no fact anchor; the claim will say the fact check did not run")
     add.add_argument("--turn", type=int, default=0,
                      help="which user turn to freeze, 1 for the first; default is the last")
     add.add_argument("--state", default=DEFAULT_STATE)

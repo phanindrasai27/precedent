@@ -14,6 +14,8 @@ claim record exists: a check that did not run must not look like a check that pa
 """
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 
 from . import text as T
@@ -33,6 +35,10 @@ class CheckResult:
     of: int = 0
     unit: str = ""
     sentence: str = ""
+    # A check that had to run for this case's verdict to mean anything. A skip on a
+    # required check is not neutral: it makes the case `unproven`, because the answer to
+    # the question the case exists to ask was never computed.
+    required: bool = False
 
     def as_dict(self) -> dict:
         return self.__dict__
@@ -52,6 +58,10 @@ class CaseResult:
 
     def skipped(self) -> list:
         return [c for c in self.checks if c.verdict == "skip"]
+
+    def blocked(self) -> list:
+        """The checks that had to run and did not, which is why the case is unproven."""
+        return [c for c in self.checks if c.verdict == "skip" and c.required]
 
     def as_dict(self) -> dict:
         return {"case_id": self.case_id, "class": self.klass, "verdict": self.verdict,
@@ -80,6 +90,7 @@ def _case_facts(case: Case, answer: str) -> CheckResult:
     want = case.expected.get("must_contain") or []
     if not want:
         return CheckResult("case-facts", "skip", "the case names no fact that makes the answer right",
+                           required=case.klass != "out-of-evidence",
                            unit="facts")
     missing = [w for w in want if not _has(answer, w)]
     n = len(want) - len(missing)
@@ -129,6 +140,22 @@ def answer_sentences(answer: str) -> list:
     return [s for s in out if T.terms(T.CITATION.sub(" ", s))]
 
 
+FILENAME_CITATION = re.compile(
+    r"(?:source\s*:\s*|see\s+|from\s+|in\s+)?`?([\w./-]+\.(?:md|py|ts|tsx|js|mjs|txt|json|"
+    r"ya?ml|kt|rs|go|java|rb|toml|ini|cfg))`?", re.I)
+
+
+def _filename_citation(answer: str) -> str:
+    """The file an answer points at, when it cites by name instead of by [n].
+
+    A filename is a citation a person can follow and this check cannot: there is no passage
+    in the run to compare the sentence against. Saying so is the honest outcome; guessing
+    which passage was meant would be a check that fires on its own assumptions.
+    """
+    m = FILENAME_CITATION.search(answer or "")
+    return m.group(1) if m else ""
+
+
 def _cited(answer: str, evidence: dict):
     """(sentence, passage, problem) for every cited sentence.
 
@@ -161,9 +188,17 @@ def _cited_numbers(case: Case, answer: str, evidence: dict = None) -> CheckResul
         return CheckResult("cited-numbers", "skip", "the answer is empty", unit="sentences")
     rows = _cited(answer, evidence)
     if not rows:
+        cited = _filename_citation(answer)
+        if cited:
+            return CheckResult(
+                "cited-numbers", "skip",
+                f"the answer cites by filename ({cited}), which this check cannot parse, so "
+                f"nothing in it was grounded", unit="sentences",
+                required=case.klass != "out-of-evidence")
         return CheckResult("cited-numbers", "skip",
-                           "the answer carries no [n] citations, so nothing in it can be tied "
-                           "to a passage", unit="sentences")
+                           "the answer carries no citations, so nothing in it can be tied "
+                           "to a passage", unit="sentences",
+                           required=case.klass != "out-of-evidence")
     bad = []
     for sentence, passage, problem in rows:
         if problem:
@@ -254,4 +289,6 @@ def check(case: Case, answer: str, used=None, evidence=None) -> CaseResult:
     fails = [c for c in checks if c.verdict == "fail"]
     passes = [c for c in checks if c.verdict == "pass"]
     verdict = "fail" if fails else ("pass" if passes else "unproven")
+    blocked = [c for c in checks if c.verdict == "skip" and c.required]
+    verdict = "fail" if fails else ("unproven" if blocked or not passes else "pass")
     return CaseResult(case.id, case.klass, verdict, answer, checks)

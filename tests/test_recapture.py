@@ -88,14 +88,18 @@ class CommandTest(unittest.TestCase):
         return code, out.getvalue()
 
     def test_check_reports_a_move_without_touching_the_exit_code(self):
-        """A case with no named facts passes whatever the source says, so the move is the only
-        thing in the report and the exit code must stay 0."""
-        quiet = make_case()
-        quiet.id = "c2"
-        quiet.expected["must_contain"] = []
-        quiet.expected["answer"] = "Refunds need sign-off before the money moves. [1]"
-        case_mod.save(quiet, self.state)
-        (self.state / "cases" / "c1.json").unlink()   # only the quiet case, so a move cannot fail it
+        """A moved source is a maintenance signal, so it must not change the exit code.
+
+        The case keeps one fact anchor, because a case without one cannot pass: the fact check is
+        required, and a skip on a required check makes the case unproven. The anchorless case is
+        the test below, and it says what that costs.
+        """
+        moved_case = make_case()
+        moved_case.id = "c2"
+        moved_case.expected["must_contain"] = ["sign-off"]
+        moved_case.expected["answer"] = "Refunds need sign-off before the money moves. [1]"
+        case_mod.save(moved_case, self.state)
+        (self.state / "cases" / "c1.json").unlink()   # only this case, so a move cannot fail it
         code, out = self.run_cli(["check", "--state", str(self.state),
                                   "--agent", AGENT.format(notes=self.notes), "--json"])
         payload = json.loads(out)
@@ -103,6 +107,26 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(quiet["verdict"], "pass")
         self.assertIn("refunds.md", [m["source"] for m in payload["moved"]])
         self.assertEqual(code, 0)
+
+    def test_a_case_with_no_fact_anchor_is_unproven_and_reaches_the_exit_code(self):
+        """The same run with the anchor taken out: unproven, not pass, and exit 3.
+
+        This is the rule that found this test. A case whose only check would be word overlap
+        cannot report green, and a move in the maintenance list does not change that.
+        """
+        quiet = make_case()
+        quiet.id = "c2"
+        quiet.expected["must_contain"] = []
+        quiet.expected["answer"] = "Refunds need sign-off before the money moves. [1]"
+        case_mod.save(quiet, self.state)
+        (self.state / "cases" / "c1.json").unlink()
+        code, out = self.run_cli(["check", "--state", str(self.state),
+                                  "--agent", AGENT.format(notes=self.notes), "--json"])
+        payload = json.loads(out)
+        quiet = next(r for r in payload["results"] if r["case_id"] == "c2")
+        self.assertEqual(quiet["verdict"], "unproven")
+        self.assertIn("refunds.md", [m["source"] for m in payload["moved"]])
+        self.assertEqual(code, 3)
 
     def test_recapture_writes_nothing_without_apply(self):
         case = make_case()

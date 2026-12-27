@@ -8,7 +8,7 @@
   case is dropped by a rule written before the rerun, the per-kind detection counts are unchanged,
   and the finding is written into `docs/research.md` beside the numbers it affects.
 - `research/e5.py` drops a question whose answer is a refusal, and says so in its output.
-- 120 tests.
+- 130 tests.
 
 ## 0.7.0
 
