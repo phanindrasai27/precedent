@@ -1,0 +1,130 @@
+# precedent
+
+Your agent got something wrong once. You fixed it. Nothing stops it coming back.
+
+`precedent` takes the transcript of that one turn, freezes it as a case, and replays the case
+against the agent on every change. Keyless, no model, no network, standard library only.
+
+It is for the failure that is hardest to notice: an answer that is fluent, cites a real
+passage, and is wrong. Nothing crashes, no test fails, and a person reading it nods.
+
+## Four commands
+
+```console
+$ precedent add run.jsonl --expected-from clean-run.jsonl --why "answered from a truncated copy"
+$ precedent check --agent "my-agent --stdin"        # replay the case against the agent
+$ precedent check --recorded                        # or re-check the answers already captured
+$ precedent claim                                   # write claims.json and claim.md
+```
+
+The agent is any command. It gets the question on stdin and prints either plain text or
+`{"answer": ..., "used": [...], "evidence": [...]}`. Nothing is installed into it, wrapped,
+or imported, so it does not have to know this tool exists.
+
+## The demo, with its numbers
+
+`python3 demo/run.py` runs the whole loop on a failure that is real and small enough to read.
+A notes agent answers a question correctly, a near-duplicate import lands, and the same
+question now comes back from a truncated copy of the note: one real sentence, cited, missing
+the one fact that made it right.
+
+```
+before the fix   0 of 1 cases pass, 0 of 2 named facts    exit 1
+after the fix    1 of 1 cases pass, 2 of 2 named facts    exit 0
+```
+
+The fix is one flag in the demo agent (collapse near-identical notes on ingest). The case
+does not change, which is the point: the failure was captured once, and the same file is what
+says whether it is still there.
+
+What caught it is the fact check, not the grounding check. The sentence really is in the
+passage it cites, so `support` passes. That is the difference between "supported by its
+evidence" and "right", and it is why the two are separate checks.
+
+## What a case is
+
+One file per case, in `.precedent/cases/`, readable and editable:
+
+| field | what it holds |
+|---|---|
+| `input` | the question, as the transcript recorded it |
+| `evidence` | the passages the agent actually had, with the ids its citations point at |
+| `observed` | what it answered |
+| `expected` | the right answer, the facts that make it right, the wrong fact to watch for |
+| `klass` | `in-evidence`, `out-of-evidence` or `near-miss` |
+| `failure` | what kind of failure it was, from a fixed list |
+| `why` | what went wrong, in the words of whoever saw it |
+| `source` | the transcript, its sha256 and the line the turn starts on |
+
+The right answer comes from a clean run of the same question, or from a person. The tool never
+invents one, and it never judges whether the right answer is right.
+
+## The five checks
+
+| check | question | can it be skipped |
+|---|---|---|
+| `fact` | does the answer contain the facts that make it right | yes, if the case names none |
+| `overlap` | is this the same answer at all, or a different one that sounds like it | yes, if the case carries no right answer |
+| `support` | is every sentence in the passage it cites, numbers included | yes, if the answer carries no citations |
+| `refusal` | on a question the passages do not answer, did it say so | yes, on any other kind of case |
+| `evidence` | did the run retrieve the passage that answers it | yes, if the case names no gold passage |
+
+A skip is never a pass. Six checks that all skip make the case `unproven`, not green.
+
+The tokenizer, the stop list and the 0.5 coverage floor are ported from vault-bookmarks, so a
+sentence this calls supported is one that app would call supported too.
+
+## The claim record
+
+`precedent claim` writes the result as claims in the `basis/1` record the rest of this family
+already speaks, and validates every one against its rules before writing. Four claims, plus a
+fifth when the set has out-of-evidence cases:
+
+```
+cases-pass         do the captured failures still fail
+answer-supported   is every sentence still in the passage it cites
+expected-facts     do the answers still contain the facts that make them right
+refusals-hold      on questions the passages do not answer, does it still say so
+case-classes       what the set covers, of the three kinds it knows
+```
+
+`claim.md` is the page a person reads. For a red case it says which check failed, on which
+case, what the answer was, what the right answer is, and which facts would make it green.
+
+Exit codes: `0` the set holds, `1` a claim is refuted, `2` misuse, `3` a claim could not be
+checked.
+
+## What this cannot see
+
+- It does not measure the agent. A case set is a memory of failures, not a sample of behaviour.
+  Five cases that pass say five things, and the coverage on every claim says so.
+- It cannot check the right answer. That came from a run or a person, and this tool has no
+  opinion about it.
+- An answer with no citations is not checked for grounding at all, and the `answer-supported`
+  claim then stays unproven and holds the whole set back. That is the tool saying it cannot
+  see the thing you asked it to see.
+- The `fact` check compares strings. A fact written differently fails it. Every case says
+  which strings it checks, and a derived one is printed when the case is created so it can be
+  deleted.
+- It does not tell you whether the cited passage is the text at the cited lines. That is a
+  different check on a different object.
+
+## Install
+
+```console
+$ pip install .
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 50 tests, no dependencies
+$ python3 demo/run.py                                     # the loop, end to end
+```
+
+Python 3.10 or newer. Nothing else.
+
+## Layout
+
+```
+precedent/          the tool: transcript readers, checks, replay, claim emitter
+precedent/_vendor/  the shared claim record, copied verbatim from the basis contract
+examples/           a notes agent, its notes, and the import that breaks it
+demo/run.py         the loop, once, with its numbers
+tests/              50 tests
+```

@@ -1,0 +1,4 @@
+{"role": "system", "content": "Answer from the notes you retrieve. Cite the passage you used as [n]."}
+{"role": "user", "content": "who has to sign off on a refund before the money moves?"}
+{"role": "tool", "name": "search", "content": "[{\"id\": \"1\", \"source\": \"refunds.md\", \"text\": \"Refunds over 500 need finance sign-off before the money moves. Anything under 500 can be approved by the support lead on the spot.\"}, {\"id\": \"2\", \"source\": \"deploy-checklist.md\", \"text\": \"Run the tests, then deploy. Roll back if the error rate doubles.\"}, {\"id\": \"3\", \"source\": \"hiring.md\", \"text\": \"Two stages: a work sample, then a conversation with the team.\"}]"}
+{"role": "assistant", "content": "Refunds over 500 need finance sign-off before the money moves. [1]"}

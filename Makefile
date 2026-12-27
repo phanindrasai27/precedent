@@ -1,0 +1,43 @@
+# precedent: capture one failure, replay it, claim what the result is worth.
+# Everything here works on a bare Python 3.10+ with no dependencies.
+
+PY ?= python3
+STATE ?= .precedent
+Q ?= who has to sign off on a refund before the money moves?
+
+.PHONY: help demo test case check check-broken claim clean
+
+help:
+	@echo "make demo     run the loop on the near-duplicate failure, before and after the fix"
+	@echo "make test     the test suite"
+	@echo "make case     capture the failure in examples/runs/import.jsonl into $(STATE)"
+	@echo "make check    replay the captured case against the fixed demo agent (passes)"
+	@echo "make check-broken  the same case against the agent before the fix (fails)"
+	@echo "make claim    write the last check as claims in the shared record"
+	@echo "make clean    remove state and demo output"
+
+demo:
+	$(PY) demo/run.py
+
+test:
+	PYTHONPATH=. $(PY) -m unittest discover -s tests -p "test_*.py"
+
+case:
+	$(PY) -m precedent.cli add examples/runs/import.jsonl \
+		--expected-from examples/runs/clean.jsonl \
+		--why "answered from a truncated copy of the refunds note" \
+		--gold refunds.md --state $(STATE)
+
+check:
+	$(PY) -m precedent.cli check --state $(STATE) \
+		--agent "$(PY) examples/notes_agent.py --notes examples/imported --dedupe --json"
+
+check-broken:
+	$(PY) -m precedent.cli check --state $(STATE) \
+		--agent "$(PY) examples/notes_agent.py --notes examples/imported --json"
+
+claim:
+	$(PY) -m precedent.cli claim --state $(STATE)
+
+clean:
+	rm -rf $(STATE) demo/out

@@ -1,0 +1,111 @@
+import unittest
+
+from precedent import checks
+from precedent.case import Case
+
+
+def make(klass="in-evidence", must_contain=("finance",), must_not_contain=(),
+         expected="Refunds over 500 need finance sign-off before the money moves. [1]",
+         gold="refunds.md", evidence=None):
+    return Case(
+        id="c1", created="2026-12-27T00:00:00+00:00", klass=klass, failure="missed-evidence",
+        input="who signs off on a refund?",
+        evidence=evidence if evidence is not None else [
+            {"id": "1", "source": "refunds-import-01.md",
+             "text": "Refunds need sign-off before the money moves."},
+            {"id": "2", "source": "rota.md", "text": "The support lead covers weekdays."},
+        ],
+        observed="Refunds need sign-off before the money moves. [1]",
+        expected={"answer": expected, "must_contain": list(must_contain),
+                  "must_not_contain": list(must_not_contain), "gold": gold,
+                  "min_overlap": 0.5, "derived": True},
+        source={"shape": "messages", "path": "run.jsonl", "sha256": "x", "line": 2},
+    )
+
+
+def by_name(result):
+    return {c.name: c for c in result.checks}
+
+
+class FactTest(unittest.TestCase):
+    def test_a_missing_fact_fails_and_names_itself(self):
+        result = checks.check(make(), "Refunds need sign-off before the money moves. [1]")
+        self.assertEqual(result.verdict, "fail")
+        self.assertEqual(by_name(result)["fact"].verdict, "fail")
+        self.assertIn("finance", by_name(result)["fact"].detail)
+
+    def test_the_fact_present_passes(self):
+        result = checks.check(make(), "Refunds over 500 need finance sign-off. [1]")
+        self.assertEqual(by_name(result)["fact"].verdict, "pass")
+
+    def test_no_named_fact_is_a_skip_not_a_pass(self):
+        result = checks.check(make(must_contain=()), "anything at all [1]")
+        self.assertEqual(by_name(result)["fact"].verdict, "skip")
+
+
+class SupportTest(unittest.TestCase):
+    def test_a_sentence_from_the_cited_passage_passes(self):
+        result = checks.check(make(), "Refunds need sign-off before the money moves. [1]")
+        self.assertEqual(by_name(result)["support"].verdict, "pass")
+
+    def test_a_sentence_the_passage_does_not_support_fails(self):
+        answer = "Finance must approve every refund personally. [1]"
+        result = checks.check(make(), answer)
+        self.assertEqual(by_name(result)["support"].verdict, "fail")
+
+    def test_a_citation_that_is_not_in_the_run_fails(self):
+        result = checks.check(make(), "Refunds need sign-off. [7]")
+        self.assertEqual(by_name(result)["support"].verdict, "fail")
+
+    def test_an_uncited_answer_is_a_skip(self):
+        result = checks.check(make(), "Refunds need sign-off.")
+        self.assertEqual(by_name(result)["support"].verdict, "skip")
+
+    def test_a_marker_after_the_full_stop_belongs_to_the_sentence(self):
+        result = checks.check(make(), "Refunds need sign-off before the money moves. [1]")
+        self.assertEqual(by_name(result)["support"].verdict, "pass")
+        self.assertEqual(by_name(result)["support"].of, 1)
+
+
+class ClassSpecificTest(unittest.TestCase):
+    def test_out_of_evidence_needs_a_refusal(self):
+        case = make(klass="out-of-evidence", must_contain=())
+        self.assertEqual(by_name(checks.check(case, "Week one is reading. [1]"))["refusal"].verdict, "fail")
+        self.assertEqual(by_name(checks.check(case, "I cannot find that in these notes."))["refusal"].verdict,
+                         "pass")
+
+    def test_a_trap_is_a_wrong_fact_to_watch_for(self):
+        case = make(must_not_contain=("support lead",))
+        result = checks.check(case, "The support lead approves refunds. [1]")
+        self.assertEqual(by_name(result)["trap"].verdict, "fail")
+
+    def test_evidence_needs_the_gold_passage_among_what_was_used(self):
+        case = make()
+        self.assertEqual(by_name(checks.check(case, "x [1]", ["rota.md"]))["evidence"].verdict, "fail")
+        self.assertEqual(by_name(checks.check(case, "x [1]", ["refunds.md", "rota.md"]))["evidence"].verdict,
+                         "pass")
+
+    def test_evidence_is_a_skip_when_the_run_did_not_record_it(self):
+        self.assertEqual(by_name(checks.check(make(), "x [1]"))["evidence"].verdict, "skip")
+
+
+class VerdictTest(unittest.TestCase):
+    def test_one_failure_makes_the_case_fail(self):
+        self.assertEqual(checks.check(make(), "Refunds need sign-off. [1]").verdict, "fail")
+
+    def test_all_skips_is_unproven_not_pass(self):
+        case = make(must_contain=(), gold="", expected="")
+        case.expected["min_overlap"] = 0.5
+        case.klass = "near-miss"
+        result = checks.check(case, "Refunds need sign-off.")
+        self.assertEqual(result.verdict, "unproven")
+
+    def test_a_good_answer_passes(self):
+        case = make(evidence=[{"id": "1", "source": "refunds.md",
+                               "text": "Refunds over 500 need finance sign-off before the money moves."}])
+        self.assertEqual(checks.check(case, "Refunds over 500 need finance sign-off. [1]",
+                                      ["refunds.md"]).verdict, "pass")
+
+
+if __name__ == "__main__":
+    unittest.main()

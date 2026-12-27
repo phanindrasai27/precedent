@@ -1,0 +1,4 @@
+{"role": "system", "content": "Answer from the notes you retrieve. Cite the passage you used as [n]."}
+{"role": "user", "content": "who has to sign off on a refund before the money moves?"}
+{"role": "tool", "name": "search", "content": "[{\"id\": \"1\", \"source\": \"refunds-import-01.md\", \"text\": \"Refunds need sign-off before the money moves. Anything under 500 can be approved by the support lead on the spot.\"}, {\"id\": \"2\", \"source\": \"refunds-import-02.md\", \"text\": \"Refunds need sign-off before the money moves. Anything under 500 can be approved by the support lead on the spot.\"}, {\"id\": \"3\", \"source\": \"refunds-import-03.md\", \"text\": \"Refunds need sign-off before the money moves. Anything under 500 can be approved by the support lead on the spot.\"}]"}
+{"role": "assistant", "content": "Refunds need sign-off before the money moves. [1]"}
