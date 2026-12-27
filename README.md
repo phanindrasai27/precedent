@@ -159,6 +159,13 @@ propose  eval/results.jsonl  JSONL  20 row(s), 20 graded, 1 not met
               command at your trace for this question
 ```
 
+If the run names its columns differently, say which is which: `--verdict-field exact
+--gold-field gold_phrase`, and the same for `--question-field`, `--answer-field`, `--trace-field`
+and `--id-field`. A flag is you telling the tool what a column is; the tool does not decide that
+`exact` probably means met, and a name it does not know gets the refusal below rather than a guess.
+A flag that names a column no row has is a mistake it will not paper over: it lists the columns
+the run does have.
+
 It reads JSONL, a JSON array, or a JSON object with the rows under `results`, `rows`, `items`
 and the like. A verdict comes from `correct`, `pass`, `verdict`, `score` or `grade`. True and
 false are a pass and a failure, and a number is read only where it is unambiguous: 0 or 1. A

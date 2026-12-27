@@ -53,7 +53,25 @@ def _scalar(value):
     return None if isinstance(value, (dict, list, tuple)) else value
 
 
-def _first(row: dict, names) -> object:
+# A person can name a column the reader does not know. That is knowledge the tool cannot have:
+# `exact` is a verdict because the person who wrote the run says so, not because the word looks
+# like one. A flag carries that; an alias list would be the tool guessing, and guessing is how a
+# run gets read as something it is not.
+FIELD_FLAGS = {
+    "verdict": VERDICT, "gold": GOLD, "question": QUESTION,
+    "answer": ANSWER, "trace": TRANSCRIPT, "id": ITEM_ID,
+}
+
+
+class UnknownField(ValueError):
+    """A column was named that no row has."""
+
+
+def _first(row: dict, names, named: str = "") -> object:
+    if named and named in row:
+        value = _scalar(row[named])
+        if value is not None:
+            return value
     for name in names:
         if name in row:
             value = _scalar(row[name])
@@ -72,14 +90,14 @@ def _text(value) -> str:
     return ""
 
 
-def verdict_of(row: dict) -> str:
+def verdict_of(row: dict, named: str = "") -> str:
     """pass, fail, or "" when the run does not say.
 
     A number is read only where it is unambiguous: 0 is a failure, 1 is a pass. A score of
     3.0 on a five point scale is not a pass and not a failure without the scale, and guessing
     one would put a case in front of a person that their own harness never called a failure.
     """
-    value = _first(row, VERDICT)
+    value = _first(row, VERDICT, named)
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -187,7 +205,7 @@ def _rows(path: str) -> tuple:
     return rows, "JSONL"
 
 
-def _companion(path: str) -> dict:
+def _companion(path: str, named: dict = None) -> dict:
     """Questions and gold from a second file, keyed by id.
 
     A results file often carries the answer and the verdict but not the question that was
@@ -196,16 +214,17 @@ def _companion(path: str) -> dict:
     """
     if not path:
         return {}
+    named = named or {}
     rows, _ = _rows(path)
     out = {}
     for n, row in enumerate(rows, 1):
-        key = _first(row, ITEM_ID)
+        key = _first(row, ITEM_ID, named.get("id", ""))
         if key is None:
             continue
         # In a questions file the gold is usually just called "answer": it is the answer that
         # was right, and the run's own row holds the answer that was given.
-        gold = _text(_first(row, GOLD)) or _text(_first(row, ("answer",)))
-        out[str(key)] = (_text(_first(row, QUESTION)), gold)
+        gold = _text(_first(row, GOLD, named.get("gold", ""))) or _text(_first(row, ("answer",)))
+        out[str(key)] = (_text(_first(row, QUESTION, named.get("question", ""))), gold)
     return out
 
 
@@ -226,25 +245,32 @@ def _facts(gold: str, answer: str) -> list:
     return out[:4]
 
 
-def read(path: str, questions: str = "") -> tuple:
+def read(path: str, questions: str = "", fields: dict = None) -> tuple:
+    fields = dict(fields or {})
     rows, shape = _rows(path)
-    extra = _companion(questions)
+    columns = sorted({key for row in rows for key in row})
+    for name, column in fields.items():
+        if column and not any(column in row for row in rows):
+            raise UnknownField(
+                f"no row has a column named {column!r}. The columns in this run are: "
+                f"{', '.join(columns) or '(none)'}. Pass --{name}-field with one of those.")
+    extra = _companion(questions, fields)
     items = []
     for n, row in enumerate(rows, 1):
-        item_id = _text(_first(row, ITEM_ID))
-        asked = _text(_first(row, QUESTION))
-        gold = _text(_first(row, GOLD))
+        item_id = _text(_first(row, ITEM_ID, fields.get("id", "")))
+        asked = _text(_first(row, QUESTION, fields.get("question", "")))
+        gold = _text(_first(row, GOLD, fields.get("gold", "")))
         if item_id and item_id in extra:
             asked = asked or extra[item_id][0]
             gold = gold or extra[item_id][1]
         items.append(Item(
             row=n,
             item_id=item_id,
-            verdict=verdict_of(row),
+            verdict=verdict_of(row, fields.get("verdict", "")),
             question=asked,
-            answer=_text(_first(row, ANSWER)),
+            answer=_text(_first(row, ANSWER, fields.get("answer", ""))),
             gold=gold,
-            transcript=_text(_first(row, TRANSCRIPT)),
+            transcript=_text(_first(row, TRANSCRIPT, fields.get("trace", ""))),
             reason=_text(_first(row, REASON)),
         ))
     return items, shape
@@ -271,11 +297,11 @@ def proposals(items: list, limit: int = 20) -> list:
     return out[:limit]
 
 
-def propose(path: str, questions: str = "", limit: int = 20) -> dict:
+def propose(path: str, questions: str = "", limit: int = 20, fields: dict = None) -> dict:
     root = Path(path)
     if not root.exists():
         raise FileNotFoundError(f"{path}: no such file")
-    items, shape = read(str(root), questions)
+    items, shape = read(str(root), questions, fields)
     graded = [i for i in items if i.verdict]
     found = proposals(items, limit=limit)
     return {

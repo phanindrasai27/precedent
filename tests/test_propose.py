@@ -146,6 +146,37 @@ class ProposeTest(unittest.TestCase):
         self.assertEqual(b["not_met"], 1)
         self.assertEqual(a["proposals"][0].facts, b["proposals"][0].facts)
 
+    def test_a_column_the_reader_does_not_know_is_named_by_a_flag_not_guessed(self):
+        """`exact` is a verdict because the person says so, not because it looks like one."""
+        path = self.write_run([
+            {"id": 1, "exact": False, "gold_phrase": RIGHT, "q_text": QUESTION,
+             "a_text": WRONG, "path": str(self.trace), "reasoning": "wrong person"},
+            {"id": 2, "exact": True, "gold_phrase": RIGHT, "q_text": "q2",
+             "a_text": RIGHT, "path": str(self.trace)},
+        ])
+        # without the flags: no verdict it can read, and it says so rather than guessing
+        code, out, _ = run_cli(["propose", path])
+        self.assertEqual(code, 3)
+        self.assertIn("no row carries a verdict", out)
+
+        code, out, _ = run_cli(["propose", path, "--verdict-field", "exact",
+                                "--gold-field", "gold_phrase", "--question-field", "q_text",
+                                "--answer-field", "a_text", "--trace-field", "path"])
+        self.assertEqual(code, 0)
+        self.assertIn("1 not met", out)
+        self.assertIn(QUESTION, out)
+        self.assertIn("expected   " + RIGHT, out)
+        command = capture_line(out)
+        self.assertIn(str(self.trace), command)
+        self.assertIn("--must-contain Rosalind", command)
+
+    def test_a_named_column_that_is_not_there_is_misuse(self):
+        path = self.write_run([{"question": QUESTION, "answer": WRONG, "correct": False}])
+        code, _, err = run_cli(["propose", path, "--verdict-field", "exact"])
+        self.assertEqual(code, 2)
+        self.assertIn("no row has a column named 'exact'", err)
+        self.assertIn("answer", err)          # it lists the columns the run does have
+
     def test_a_missing_file_is_misuse(self):
         code, _, err = run_cli(["propose", str(self.dir / "nope.jsonl")])
         self.assertEqual(code, 2)

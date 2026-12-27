@@ -12,6 +12,7 @@
 
 ## 0.7.0
 
+- `propose` takes `--verdict-field`, `--gold-field`, `--question-field`, `--answer-field`, `--trace-field` and `--id-field` for a run whose columns are named differently. A flag is a person saying which column is which, which is knowledge the tool cannot have; a name it does not know still gets the refusal, and a named column no row has is misuse.
 - `propose` reads a graded run (an eval harness's results, one row per item with a verdict) and proposes the items marked not met, taking the gold from the run when it carries one and printing the capture command rather than writing a case. A run with no failures says it has none; a run whose rows carry no verdict exits 3, so nothing readable cannot read as nothing wrong.
 - The precondition is now the first thing the README says: the harness is valid while the corpus
   is frozen, and when the corpus moves it is wrong in both directions at once. Three consequences

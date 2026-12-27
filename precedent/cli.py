@@ -86,10 +86,21 @@ def cmd_add(args) -> int:
     return 0
 
 
+def _fields(args) -> dict:
+    """The columns the person named. An empty flag means 'use the usual names'."""
+    return {name: getattr(args, f"{name}_field")
+            for name in propose_mod.FIELD_FLAGS
+            if getattr(args, f"{name}_field", "")}
+
+
 def cmd_propose(args) -> int:
     try:
-        found = propose_mod.propose(args.run, questions=args.questions, limit=args.limit)
+        found = propose_mod.propose(args.run, questions=args.questions, limit=args.limit,
+                                   fields=_fields(args))
     except FileNotFoundError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except propose_mod.UnknownField as exc:
         print(str(exc), file=sys.stderr)
         return 2
     if args.json:
@@ -430,6 +441,13 @@ def main(argv=None) -> int:
     pr.add_argument("--questions", default="",
                     help="a second file with the question and gold per id, when the run omits them")
     pr.add_argument("--limit", type=int, default=20)
+    for name, what in (("verdict", "the column that says whether the item was met"),
+                       ("gold", "the column that holds the answer that was right"),
+                       ("question", "the column that holds what was asked"),
+                       ("answer", "the column that holds what the agent answered"),
+                       ("trace", "the column that holds the path to the run's transcript"),
+                       ("id", "the column that identifies the item")):
+        pr.add_argument(f"--{name}-field", default="", help=f"{what}, when it is not named the usual way")
     pr.add_argument("--json", action="store_true")
     pr.set_defaults(func=cmd_propose)
 
