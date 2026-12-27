@@ -2,6 +2,7 @@
 
   add     freeze one turn from a transcript as a case
   scan    propose cases from the turns where a person corrected the agent
+  propose  propose cases from a run that already graded itself
   check   replay every case against the agent, or re-check the answers already recorded
   recapture  take a new expectation from an answer about the current source
   claim   write the case results as claims in the shared record
@@ -18,7 +19,7 @@ import sys
 from pathlib import Path
 
 from . import case as case_mod
-from . import checks, claim as claim_mod, replay, scan as scan_mod, transcript
+from . import checks, claim as claim_mod, propose as propose_mod, replay, scan as scan_mod, transcript
 
 DEFAULT_STATE = ".precedent"
 
@@ -82,6 +83,59 @@ def cmd_add(args) -> int:
     else:
         print("  no fact anchor: kept with --allow-unchecked, so the fact check will not run")
     print(f"  written   {path}")
+    return 0
+
+
+def cmd_propose(args) -> int:
+    try:
+        found = propose_mod.propose(args.run, questions=args.questions, limit=args.limit)
+    except FileNotFoundError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if args.json:
+        payload = dict(found)
+        payload["proposals"] = [p.as_dict() for p in found["proposals"]]
+        print(json.dumps(payload, indent=1))
+        return 0 if found["graded"] else 3
+
+    graded, ungraded = found["graded"], found["ungraded"]
+    print(f"propose  {found['run']}  {found['shape']}  "
+          f"{found['rows']} row(s), {graded} graded, {found['not_met']} not met")
+    if not graded:
+        # Nothing here says which items were met, so nothing says which were not. That is a
+        # run propose cannot read, not a run with no failures.
+        print("  nothing to propose from: no row carries a verdict. This run does not say which")
+        print("  items were met, so it cannot say which were not. Read the harness that wrote")
+        print("  it, or use `precedent scan` on a transcript where a person corrected the agent.")
+        return 3
+    if not found["proposals"]:
+        print("  no failures to propose from: every item in this run was graded as met, so there")
+        print("  is no turn here to freeze. A case needs a failure. This is not an empty result")
+        print("  and not a broken tool: point propose at a run that has one, or use `precedent")
+        print("  scan` if a person corrected the agent in a transcript.")
+    if ungraded:
+        print(f"  {ungraded} row(s) carry no verdict. They are not counted as passes: this run")
+        print("  does not say whether they were met, so propose cannot say either.")
+    for n, p in enumerate(found["proposals"], 1):
+        print()
+        print(f"{n}  {p.item.label}")
+        if p.item.question:
+            print(f"   asked      {p.item.question}")
+        print(f"   answered   {p.item.answer}")
+        print(f"   graded     not met" + (f": {p.item.reason}" if p.item.reason else ""))
+        if p.item.gold:
+            print(f"   expected   {p.item.gold}  (from this run)")
+            print(f"   facts      {', '.join(p.facts) if p.facts else 'none: the gold adds nothing the wrong answer lacks'}")
+        else:
+            print("   expected   not in this run")
+        print(f"   capture    {p.command()}")
+        for note in p.notes:
+            print(f"   note       {note}")
+    if found["proposals"]:
+        print()
+        print("  A proposal is not a case. Run the capture command when it names the right trace,")
+        print("  edit it when it does not, and ignore it when the failure is not one you care to")
+        print("  hold. Nothing was written.")
     return 0
 
 
@@ -369,6 +423,15 @@ def main(argv=None) -> int:
                      help="which user turn to freeze, 1 for the first; default is the last")
     add.add_argument("--state", default=DEFAULT_STATE)
     add.set_defaults(func=cmd_add)
+
+    pr = sub.add_parser("propose",
+                        help="propose cases from a run that already graded itself")
+    pr.add_argument("run", help="a graded run: JSONL or JSON, one row per item, with a verdict")
+    pr.add_argument("--questions", default="",
+                    help="a second file with the question and gold per id, when the run omits them")
+    pr.add_argument("--limit", type=int, default=20)
+    pr.add_argument("--json", action="store_true")
+    pr.set_defaults(func=cmd_propose)
 
     chk = sub.add_parser("check", help="replay every case, or re-check the recorded answers")
     chk.add_argument("--agent", default="", help="a command: case input on stdin, JSON or text on stdout")

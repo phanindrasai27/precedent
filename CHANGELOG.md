@@ -12,6 +12,7 @@
 
 ## 0.7.0
 
+- `propose` reads a graded run (an eval harness's results, one row per item with a verdict) and proposes the items marked not met, taking the gold from the run when it carries one and printing the capture command rather than writing a case. A run with no failures says it has none; a run whose rows carry no verdict exits 3, so nothing readable cannot read as nothing wrong.
 - The precondition is now the first thing the README says: the harness is valid while the corpus
   is frozen, and when the corpus moves it is wrong in both directions at once. Three consequences
   follow it: re-capture on a legitimate change, read the maintenance list, and do not read CI reds

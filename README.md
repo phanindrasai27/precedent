@@ -44,10 +44,11 @@ That is the shape of the thing rather than a bug in it, and three things follow:
 - **do not wire it into CI on a corpus that moves daily** and read the reds as broken answers.
   They are not. They are the corpus telling you the cases are out of date.
 
-## Six commands
+## Seven commands
 
 ```console
 $ precedent scan transcripts/                       # find the turns a person corrected
+$ precedent propose results.jsonl --questions questions.json  # cases from a run that graded itself
 $ precedent add run.jsonl --expected-from clean-run.jsonl --why "answered from a truncated copy"
 $ precedent check --agent "my-agent --stdin"        # replay the case against the agent
 $ precedent check --recorded                        # or re-check the answers already captured
@@ -135,6 +136,51 @@ to the answer, which these markers cannot do.
 There is no confidence field. One was built and removed: on the held-out slice the single
 highest-ranked proposal was wrong. A field that ranks by nothing teaches the reader to trust
 a signal that is not there.
+
+## When the run already graded itself
+
+Anyone with a corpus usually has a graded run too: an eval harness, a batch of questions
+answered and marked, a results file with a verdict on every row. That label is per item, and
+the run wrote it at the moment it graded. It is the only failure label a stranger has before
+they own a single case.
+
+```console
+$ precedent propose eval/results.jsonl --questions eval/questions.json
+propose  eval/results.jsonl  JSONL  20 row(s), 20 graded, 1 not met
+
+1  row 1  (id 1)
+   asked      Who is my manager at work?
+   answered   Your manager is Delphine Achebe, who runs the studio.
+   graded     not met
+   expected   Rosalind Achterberg (CEO)  (from this run)
+   facts      Rosalind, Achterberg, CEO
+   capture    precedent add <the trace for: Who is my manager at work?> --expected 'Rosalind ...
+   note       this run records answers, not the turns that produced them: point the capture
+              command at your trace for this question
+```
+
+It reads JSONL, a JSON array, or a JSON object with the rows under `results`, `rows`, `items`
+and the like. A verdict comes from `correct`, `pass`, `verdict`, `score` or `grade`. True and
+false are a pass and a failure, and a number is read only where it is unambiguous: 0 or 1. A
+score of 3 out of 5 is not a failure unless the run says so, and reading it as one would put a
+case in front of you that your own harness never called wrong. `--questions` takes a second
+file with the question and the gold per id, which is how most harnesses split the two.
+
+Three things it does the way `scan` does them:
+
+- **it writes nothing.** A proposal is a line on the screen and a command, and a false case in
+  the set is worse than a missing one.
+- **the gold comes from the run.** When a row is marked wrong without saying what was right,
+  the proposal says so and names the flag to add, because `add` refuses a case whose only
+  remaining check would be word overlap.
+- **a run with no failures says so.** "no failures to propose from" is a sentence about your
+  run, not an empty result: every item was graded as met, so there is no turn to freeze. A run
+  whose rows carry no verdict at all gets a different answer and exit code 3, because that run
+  cannot say which items were met, so it cannot say which were not.
+
+A graded results file usually keeps the answers and drops the turns, so the capture command can
+carry a placeholder where your trace goes. That is the honest output: you know where your trace
+is, and a path this tool invented would be worse than the hole.
 
 ## The demo, with its numbers
 

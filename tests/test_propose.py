@@ -1,0 +1,163 @@
+"""A stranger with a graded run and no known failure must get a case they can capture.
+
+That is the test this module was built to pass, and it is the one the tool failed before it
+existed: `scan` starts from a person's correction, so someone who has a graded run and no
+correction has nowhere to begin. The second half of the same test is that a run with no
+failures says so, because a tool that answers "no proposals" to a good run looks broken, and
+`scan` already made that mistake with its own state directory.
+"""
+import contextlib
+import io
+import json
+import shlex
+import tempfile
+import unittest
+from pathlib import Path
+
+from precedent import cli, propose
+
+QUESTION = "Who is my manager at work?"
+WRONG = "Your manager is Delphine Achebe, who runs the studio."
+RIGHT = "Rosalind Achterberg (CEO)"
+
+TRANSCRIPT = [
+    {"role": "user", "content": QUESTION},
+    {"role": "tool", "name": "search", "content": json.dumps([
+        {"id": "1", "source": "memory/work/entities.md",
+         "text": "Rosalind Achterberg is the CEO and my manager."}])},
+    {"role": "assistant", "content": WRONG},
+]
+
+
+def run_cli(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = cli.main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+def capture_line(text):
+    for line in text.splitlines():
+        if line.strip().startswith("capture"):
+            return line.split("capture", 1)[1].strip()
+    return ""
+
+
+class ProposeTest(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.state = str(self.dir / "state")
+        self.trace = self.dir / "run.jsonl"
+        self.trace.write_text("\n".join(json.dumps(r) for r in TRANSCRIPT) + "\n",
+                              encoding="utf-8")
+        self.graded = self.dir / "results.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_run(self, rows):
+        self.graded.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        return str(self.graded)
+
+    def test_a_stranger_with_a_graded_run_gets_a_case_they_can_capture(self):
+        # The run grades one item wrong and points at the trace that produced it. Nobody has
+        # said which turn failed; the run has.
+        path = self.write_run([{
+            "id": 1, "question": QUESTION, "answer": WRONG, "correct": False,
+            "expected": RIGHT, "transcript": str(self.trace),
+        }])
+        code, out, _ = run_cli(["propose", path])
+        self.assertEqual(code, 0)
+        self.assertIn("1 not met", out)
+
+        command = capture_line(out)
+        self.assertTrue(command.startswith("precedent add"), command)
+        self.assertIn("--must-contain Rosalind", command)
+
+        argv = shlex.split(command)[1:] + ["--state", self.state]
+        self.assertEqual(cli.main(argv), 0, "the printed command did not run")
+
+        cases = sorted(Path(self.state, "cases").glob("*.json"))
+        self.assertEqual(len(cases), 1)
+        # And the case it captured has teeth: the recorded answer is the wrong one.
+        self.assertEqual(cli.main(["check", "--recorded", "--state", self.state]), 1)
+
+    def test_a_run_with_no_failures_says_it_has_none(self):
+        path = self.write_run([
+            {"id": 1, "question": QUESTION, "answer": RIGHT, "correct": True},
+            {"id": 2, "question": "who else?", "answer": "Delphine", "correct": True},
+        ])
+        code, out, _ = run_cli(["propose", path])
+        self.assertEqual(code, 0)
+        self.assertIn("no failures to propose from", out)
+        self.assertIn("not an empty result", out)
+        self.assertFalse(Path(self.state).exists(), "propose wrote a state directory")
+
+    def test_a_run_without_verdicts_is_not_a_run_without_failures(self):
+        # The mistake `scan` made: nothing readable must not print the same line as nothing
+        # wrong.
+        path = self.write_run([{"question": QUESTION, "answer": WRONG}])
+        code, out, _ = run_cli(["propose", path])
+        self.assertEqual(code, 3)
+        self.assertIn("no row carries a verdict", out)
+        self.assertNotIn("no failures to propose from", out)
+
+    def test_a_partial_score_is_not_read_as_a_pass_or_a_fail(self):
+        # 0.6 on a scale nobody stated. Calling it a pass would hide a failure; calling it a
+        # failure would put a case in front of someone their harness never called wrong.
+        path = self.write_run([{"question": QUESTION, "answer": WRONG, "score": 0.6}])
+        code, out, _ = run_cli(["propose", path])
+        self.assertEqual(code, 3)
+        self.assertIn("no row carries a verdict", out)
+
+    def test_a_failure_with_no_gold_is_proposed_and_says_what_it_needs(self):
+        path = self.write_run([{"question": QUESTION, "answer": WRONG, "correct": False}])
+        code, out, _ = run_cli(["propose", path])
+        self.assertEqual(code, 0)
+        self.assertIn("expected   not in this run", out)
+        self.assertIn("--must-contain", out)
+        command = capture_line(out)
+        self.assertNotIn("--expected", command)
+
+    def test_the_question_and_the_gold_can_come_from_a_second_file(self):
+        # The shape of the run that started this: results with answers and verdicts, questions
+        # with the text that was asked and the answer that was right.
+        path = self.write_run([{"id": 7, "answer": WRONG, "correct": False}])
+        questions = self.dir / "questions.json"
+        questions.write_text(json.dumps([{"id": 7, "q": QUESTION, "answer": RIGHT}]),
+                             encoding="utf-8")
+        code, out, _ = run_cli(["propose", path, "--questions", str(questions)])
+        self.assertEqual(code, 0)
+        self.assertIn(QUESTION, out)
+        self.assertIn("expected   " + RIGHT, out)
+        self.assertIn("--must-contain Achterberg", capture_line(out))
+
+    def test_a_json_array_and_a_wrapped_list_read_the_same(self):
+        rows = [{"question": QUESTION, "answer": WRONG, "correct": False, "expected": RIGHT}]
+        plain = self.dir / "array.json"
+        plain.write_text(json.dumps(rows), encoding="utf-8")
+        wrapped = self.dir / "wrapped.json"
+        wrapped.write_text(json.dumps({"results": rows}), encoding="utf-8")
+        a = propose.propose(str(plain))
+        b = propose.propose(str(wrapped))
+        self.assertEqual(a["not_met"], 1)
+        self.assertEqual(b["not_met"], 1)
+        self.assertEqual(a["proposals"][0].facts, b["proposals"][0].facts)
+
+    def test_a_missing_file_is_misuse(self):
+        code, _, err = run_cli(["propose", str(self.dir / "nope.jsonl")])
+        self.assertEqual(code, 2)
+        self.assertIn("no such file", err)
+
+    def test_propose_writes_nothing(self):
+        path = self.write_run([{"question": QUESTION, "answer": WRONG, "correct": False,
+                                "expected": RIGHT}])
+        before = sorted(p.name for p in self.dir.iterdir())
+        propose.propose(path)
+        self.assertEqual(before, sorted(p.name for p in self.dir.iterdir()))
+
+
+if __name__ == "__main__":
+    unittest.main()
