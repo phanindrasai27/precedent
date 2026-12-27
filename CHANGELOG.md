@@ -18,6 +18,11 @@
   instead. That is scope, and it is stated in `cannot_see` rather than left as a gap.
 - Takes the corrected `basis/2` record, where the reason a set is incomplete is a list of
   strings that joins.
+- `examples/other_agent.py`, a second agent that indexes sentences and scores differently, and
+  `docs/second-agent.md` with the result: the three cases reproduce on it, because both
+  failures are in the corpus rather than in the agent.
+- `cases-pass` now states that it cannot see whether a run used the corpus the case was
+  captured on, which a cross-setup replay showed matters.
 
 ## 0.2.0
 

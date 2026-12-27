@@ -114,6 +114,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
                 "whether the captured case is the only thing this agent gets wrong: a case set is a memory of failures, not a measure of the agent",
                 "whether the agent is right about anything not in the set",
                 "whether the expected answer is correct; it came from a run or a person, and this tool never judges it",
+                "whether the run was against the corpus the case was captured on: a case records a transcript and the passages that run saw, not the folder or the agent's settings",
             ],
             falsifier="a case that passed here and fails when the same input is run by hand",
             evidence={"command": command},

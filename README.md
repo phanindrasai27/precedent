@@ -194,6 +194,16 @@ Exit codes: `0` the set holds, `1` a claim is refuted, `2` misuse, `3` the set i
 meaning a claim is unproven or a check was not attempted. Exit 3 is not a build failure, and
 the CI recipe in the record's own MIGRATION.md prints the gap and carries on.
 
+## Does it travel to another agent
+
+`make second` replays the same three cases against `examples/other_agent.py`, a second agent
+that indexes sentences instead of notes and scores by rarity-weighted coverage instead of BM25.
+It reproduces both failures and the refusal, on the same checks, so the cases travel to an
+agent they were not captured on. `docs/second-agent.md` has the table, the reason they travel
+(a failure in the corpus breaks any retriever that trusts its folder), and the limitation the
+run exposed: a case records a transcript, not the folder or the agent's settings, so a run
+against a different corpus can fail for a reason that is about the setup.
+
 ## What this cannot see
 
 - It does not measure the agent. A case set is a memory of failures, not a sample of behaviour.

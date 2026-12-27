@@ -5,7 +5,7 @@ PY ?= python3
 STATE ?= .precedent
 Q ?= who has to sign off on a refund before the money moves?
 
-.PHONY: help demo scan test case check check-broken claim clean
+.PHONY: help demo scan test case check check-broken second claim clean
 
 help:
 	@echo "make demo     run the loop on the near-duplicate failure, before and after the fix"
@@ -13,6 +13,7 @@ help:
 	@echo "make test     the test suite"
 	@echo "make case     capture the failure in examples/runs/import.jsonl into $(STATE)"
 	@echo "make check    replay the captured case against the fixed demo agent (passes)"
+	@echo "make second   the same cases against a second agent (two of three fail, as expected)"
 	@echo "make check-broken  the same case against the agent before the fix (fails)"
 	@echo "make claim    write the last check as claims in the shared record"
 	@echo "make clean    remove state and demo output"
@@ -45,6 +46,11 @@ case:
 check:
 	$(PY) -m precedent.cli check --state $(STATE) \
 		--agent "$(PY) examples/notes_agent.py --notes examples/imported --dedupe --json"
+
+second:
+	@$(PY) -m precedent.cli check --state $(STATE) \
+		--agent "$(PY) examples/other_agent.py --notes examples/imported --json" || \
+		echo "  expected: the second agent reproduces the two corpus failures"
 
 check-broken:
 	$(PY) -m precedent.cli check --state $(STATE) \
