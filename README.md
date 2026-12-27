@@ -427,7 +427,7 @@ with the list in front of them rather than a warning they scrolled past.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 150 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 158 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
@@ -441,5 +441,5 @@ precedent/_vendor/  the shared claim record and its two unit helpers, copied ver
 research/           the experiments behind docs/research.md, run against a corpus you supply
 examples/           a notes agent, its notes, the two imports that break it, and scan fixtures
 demo/run.py         the loop, once, with its numbers
-tests/              150 tests
+tests/              the suite
 ```
