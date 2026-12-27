@@ -221,9 +221,14 @@ against a different corpus can fail for a reason that is about the setup.
 - An answer with no citations is not checked for grounding at all, and the `answer-supported`
   claim then stays unproven and holds the whole set back. That is the tool saying it cannot
   see the thing you asked it to see.
-- The `fact` check compares strings. A fact written differently fails it. Every case says
-  which strings it checks, and a derived one is printed when the case is created so it can be
-  deleted.
+- The `fact` check compares strings. An inflected form of a fact passes it (`tendency` against
+  `tendencies`), and so does a number written with commas; a different word for the same thing
+  does not. Every case says which strings it checks, and a derived one is printed when the case
+  is created so it can be deleted: a derived anchor is not always unique in the answer.
+- It has not measured its own checks. Four of the six cannot run on an answer that carries no
+  citations or passages, and the two that can are compared against a right answer they helped
+  choose, which makes the obvious measurement circular. `docs/research.md` states the question,
+  the corpus each check would need, the bar it has to clear, and the first result.
 - It does not tell you whether the cited passage is the text at the cited lines. That is a
   different check on a different object.
 
@@ -231,7 +236,7 @@ against a different corpus can fail for a reason that is about the setup.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 76 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 86 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
@@ -242,7 +247,8 @@ Python 3.10 or newer. Nothing else.
 ```
 precedent/          the tool: transcript readers, scan, checks, replay, claim emitter
 precedent/_vendor/  the shared claim record and its two unit helpers, copied verbatim
+research/           the experiments behind docs/research.md, run against a corpus you supply
 examples/           a notes agent, its notes, the two imports that break it, and scan fixtures
 demo/run.py         the loop, once, with its numbers
-tests/              76 tests
+tests/              86 tests
 ```

@@ -58,12 +58,29 @@ class CaseResult:
                 "checks": [c.as_dict() for c in self.checks]}
 
 
+def _has(answer: str, want: str) -> bool:
+    """Whether the answer carries this fact.
+
+    A fact taken from an answer is stored in the form that answer normalises to: a number
+    with its commas removed, a word in its stemmed form. Compared against the raw text it
+    fails on the very answer it came from, so a case could fail its own right answer. Both
+    forms are matched here, and the raw substring still matches first for a phrase.
+    """
+    low = want.lower()
+    if low in answer.lower():
+        return True
+    words = T.terms(answer)
+    if low in words or T.stem(low) in words:
+        return True
+    return want in T.numbers(answer) or low in T.numbers(answer)
+
+
 def _fact(case: Case, answer: str) -> CheckResult:
     want = case.expected.get("must_contain") or []
     if not want:
         return CheckResult("fact", "skip", "the case names no fact that makes the answer right",
                            unit="facts")
-    missing = [w for w in want if w.lower() not in answer.lower()]
+    missing = [w for w in want if not _has(answer, w)]
     n = len(want) - len(missing)
     if missing:
         return CheckResult("fact", "fail",

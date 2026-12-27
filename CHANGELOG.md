@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0
+
+- `docs/research.md`: what a keyless check can prove, stated so it can come back negative. For
+  each check, what it claims, the corpus that would test the claim, and the bar it has to clear
+  to stay. Four experiments designed, the first run.
+- Experiment 1, on 25 real corrected turns: four of the six checks cannot run at all on a
+  conversational answer, and the two that can are scored against an expectation derived from
+  the answer they are judging, so the obvious measurement reports 100% detection for any check
+  including one that always passes. The experiment that settles it needs a set of alternative
+  correct answers, which this repository does not have.
+- Two of 25 corrections were factual errors a string check could name; seven were the answer
+  addressing the wrong thing; sixteen were not failures of the answer. "The person corrected
+  it" is not the label "the answer was wrong".
+- Fixed: `fact` compared a derived fact to the raw text, and `anchors()` stores numbers with
+  their commas removed and words in their stemmed form, so a case could fail its own right
+  answer. Two of 25 real pairs did. `_has` now matches the substring, the stem and the
+  comma-stripped number. Four tests, one of which asserts a case never fails its own right answer.
+- `research/e1.py`, which reports availability, teeth and verdicts for any folder of
+  transcripts, and states in its own output which of those numbers are circular.
+
 ## 0.3.0
 
 - The claim emitter moves to `basis/2`. Every claim carries a `mode`: a `gate` asserts that
