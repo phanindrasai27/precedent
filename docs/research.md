@@ -1,6 +1,6 @@
 # What a keyless check can prove about an agent
 
-A negative result, measured. Four experiments, four corpora that the checks had no hand in
+A negative result, measured. Five experiments, five corpora that the checks had no hand in
 building, and one conclusion that survives them: a keyless, model-free check cannot tell a
 correct answer from a wrong one on data it has not seen. What it can do is tell you whether an
 answer still rests on what the case was built on.
@@ -17,7 +17,14 @@ saying no. The coverage half of the support check passed 44 sentences whose mean
 inverted, because every word of them was in the source. The refusal list matched 23% of
 ordinary answers by accident and missed 2 of 5 real refusals. What survives without
 qualification is exact string comparison against an exact source: a number in the passage, an
-id in the retrieved set. The conclusion is that this class of tool is a regression harness and
+id in the retrieved set.
+
+A fifth experiment then put the harness to its actual job, noticing that a passing case has
+stopped resting on its source. It catches a removed passage on both cases that depend on it and
+raises no false alarm on the ones that do not, and it is blind to a rule inverted in the source,
+which is the same blindness as the coverage floor one level up. It also cannot tell a broken
+agent from a case that has gone stale, which is the failure mode that gets a harness switched
+off. The conclusion is that this class of tool is a regression harness and
 not a correctness oracle, and that the difference is worth stating in the tool rather than
 discovered by its users.
 
@@ -69,6 +76,7 @@ Four things are measurable without a model, and they answer different questions.
 | teeth | can the check go red on this pair, if the thing it checks is removed | one pair plus a deliberate break |
 | discrimination | does it separate an answer from something that is not an answer | questions, or wrong answers, not written for the check |
 | label agreement | was the answer actually wrong | a person's reading, against a rubric written first |
+| regression detection | does a passing case go red when the source underneath it changes | a passing case set and a corpus you can edit |
 
 Four corpora were used, none of them built by the author of the checks.
 
@@ -78,6 +86,7 @@ Four corpora were used, none of them built by the author of the checks.
 | C2, alternative answers | 20 questions from money.stackexchange.com, each with the top answer, a second correct answer by a different author, and a downvoted answer | every answer written by someone who has never seen the tool; the wrong ones labelled wrong by other readers voting |
 | C3, paraphrases | 5 Wikipedia articles paired with their Simple English counterparts, 117 sentences | two articles on one subject, written independently by different editors |
 | C4, ordinary answers | 60 answers from C2 | prose that was never meant to be a refusal or a support claim |
+| C5, a case set and its corpus | four passing cases over `examples/imported`, plus six edits to that corpus | the edits are declared as visible or blind before the run, and the agent is extractive, so the answer changes only because the corpus did |
 
 The bar, fixed before any result:
 
@@ -201,7 +210,64 @@ their commas removed (`1237`) and words in stemmed form (`tendency`) while the c
 them to the raw text. An answer saying `1,237` or `tendencies` failed a fact taken from itself.
 Fixed, with a test that asserts a case never fails its own right answer.
 
-## 5. What survives
+## 5. Does the harness notice a change underneath a case?
+
+Everything above measures what a check says about an answer. A regression harness has a
+different job: a case passes, something real changes in the source, and the harness has to
+notice that the answer no longer rests on what it used to. That job had not been measured.
+
+Method. Four questions are put to the notes agent against a clean corpus and every answer is
+green, so each case is a passing case. Then the corpus is edited, the agent is run again on the
+same four questions, and each case is checked against the new run. The agent is extractive, so
+every change in its answer comes from the corpus edit and nothing else. Detection is counted
+over the cases that depend on the edited note, and false alarms over the cases that do not.
+
+Each kind was declared before the run as one a keyless check can see, one it cannot, or one that
+changes nothing.
+
+| regression | said before | caught | false alarms | checks that fired |
+|---|---|---|---|---|
+| the cited note is deleted | see | 2 of 2 | 0 of 2 | `case-facts` 1, `evidence` 2 |
+| the figure in the note changes | see | 1 of 2 | 0 of 2 | `case-facts` 1 |
+| the sentence that supported the answer is replaced | see | 1 of 2 | 0 of 2 | `case-facts` 1 |
+| the note is superseded and the old copy stays | blind | 2 of 2 | 0 of 2 | `case-facts` 1, `evidence` 2 |
+| the rule is inverted, every string survives | blind | 0 of 2 | 0 of 2 | none |
+| a note nothing depends on is added, a typo fixed | nothing | 0 of 3 | 0 of 1 | none |
+
+Four things come out of it.
+
+**It is not a constant.** It catches the deletion, it stays quiet on the cosmetic edit, and it
+raises no false alarm on the cases a change does not touch. That is the shape a harness should
+have, and it is worth saying because the previous four experiments found checks that answered the
+same way to everything.
+
+**It is blind to an inverted rule.** Swap `over` for `under` in the source and the agent answers
+"Refunds under 500 need finance sign-off" while the case passes every check, because the number
+and the words are all still there. This is E3's finding at case level: the harness compares
+strings to a source, and a source can be changed in ways that keep every string.
+
+**One prediction was wrong, and it is instructive.** I declared the superseded-note case blind,
+and it went red. It went red because the agent answered from the stale copy and dropped the
+figure, which is a real regression, and because `evidence` could not find the gold id once the
+file was renamed, which is not a regression at all but a case that no longer matches the folder.
+Both fired at once and the report cannot separate them.
+
+**It cannot tell a broken agent from a stale case.** `case-facts` fires whenever the answer no
+longer carries the strings the case recorded. That is the right signal when the agent got worse
+and the wrong one when the source legitimately moved: an agent that answers "over 700" after the
+policy changed to 700 is correct, and the case is out of date. This run did not exercise that
+path, because the agent dropped the figure instead of updating it, so the number above is a
+detection rate and not yet a false-alarm rate for legitimate source changes. A harness that cries
+wolf on a policy update is a harness people switch off, and nothing here measures how often it
+would.
+
+**And the check that did the work is the one E2 rejected.** Every detection came from
+`case-facts` or `evidence`, the string checks. `cited-numbers` and `word-floor` fired zero times,
+because these answers carry no numbers and their sentences are quoted verbatim. The check that
+failed as a correctness gate is the check that does the harness's job, which is the whole reason
+the claim was renamed rather than deleted.
+
+## 6. What survives
 
 | check | verdict |
 |---|---|
@@ -213,6 +279,11 @@ Fixed, with a test that asserts a case never fails its own right answer.
 | `trap` | unmeasured. It cannot be derived without circularity, so it needs a person's named wrong fact, and no corpus of those exists here |
 | `evidence` | unmeasured. It is deterministic and the only true retrieval check, and it has never been run against a set of runs with gold ids |
 
+One thing survives as a whole rather than as a part: the harness notices a removed passage and a
+changed figure on the cases that depend on them, and raises no false alarm on the ones that do
+not. It is blind to a rule inverted in the source, and it cannot tell a broken agent from a case
+that has gone stale. Both of those are in section 5.
+
 The pattern is not that these checks are bad. It is that each answers a narrower question than
 its name implies, and the narrowing is always the same one:
 
@@ -222,7 +293,7 @@ its name implies, and the narrowing is always the same one:
 What survives without qualification is exactly what compares an exact string to an exact
 source: a number, an id. That is a regression harness, and it is worth having.
 
-## 6. What would falsify this
+## 7. What would falsify this
 
 The claim is not "keyless checks are impossible". It is narrower, and these would break it:
 
@@ -238,11 +309,16 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
 3. **A traffic mix where the failures are mostly factual.** C1 is conversational and mostly not
    about correctness. On document question answering, where answers are short and facts are
    numbers, the ceiling could be far higher than 8%.
-4. **Two readers agreeing on the labels.** If independent readers disagree about whether an
+4. **A measurement of the stale-case false alarm rate.** An agent that updates a figure when
+   the source updates it, replayed against a case captured before the change, would tell us how
+   often the harness cries wolf on a legitimate policy change. If that rate is high, the harness
+   needs a way to say "this case is out of date" separately from "this answer is wrong", and
+   nothing here provides one.
+5. **Two readers agreeing on the labels.** If independent readers disagree about whether an
    answer was wrong, the label is not stable enough to score anything, and the corpus has to be
    built differently: failures named by whoever noticed them, with the wrong value written down.
 
-## 7. What the field should conclude
+## 8. What the field should conclude
 
 1. **A tool that replays captured failures is a regression harness.** Say so in the first
    paragraph. The failure mode of not saying so is specific: users read "checks" as "correctness"
@@ -263,7 +339,7 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
    experiment 2 used. Nobody publishes this corpus, and until someone does, claims about
    keyless checkers rest on the author's own answers.
 
-## 8. Limits
+## 9. Limits
 
 - C1 is one person's private traffic, read by the author of the checks. The rubric is printed;
   applying it again by someone else is the cheapest check on the check.
@@ -272,6 +348,8 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
   builds are not identical and the difference is not reconciled here.
 - C2 is twenty questions from one site and one subject. The selection rules are written down and
   the script takes any quadruples file; it has not been run on another site.
+- E5 is four cases over one small corpus and six regressions. Its per-kind counts are one and
+  two, which is enough to see which kinds are visible and not enough to quote as a rate.
 - C3 is five article pairs and C4 is sixty answers. The rates are reported with their counts
   because the intervals are wide.
 - Everything is English, and every corpus is prose. Tables, code and structured output were not
@@ -279,7 +357,7 @@ The claim is not "keyless checks are impossible". It is narrower, and these woul
 - `trap` and `evidence` were not measured at all. Nothing here says they are weak; it says they
   are unproven, which is a different and more honest thing than a green.
 
-## 9. Reproduction
+## 10. Reproduction
 
 ```console
 $ python3 research/e1.py path/to/transcripts              # availability, teeth, verdicts
@@ -287,6 +365,7 @@ $ python3 research/e1.py path/to/transcripts --labels my-labels.jsonl --detail
 $ python3 research/e2.py quadruples.jsonl --detail        # answers written by other people
 $ python3 research/e3.py articles.jsonl                   # the two halves of support
 $ python3 research/e4.py answers.jsonl --refusals labelled.jsonl
+$ python3 research/e5.py --detail                          # regressions under a passing case
 ```
 
 C2's twenty question ids and links are in `research/e2-sources.txt`; the answers are not copied

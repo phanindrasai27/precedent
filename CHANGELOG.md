@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0
+
+- Experiment 5, the harness's actual job: does a passing case go red when something real changes
+  underneath it. Six edits to the corpus, each declared visible or blind before the run, counted
+  over the cases that depend on the edited note and the ones that do not.
+- It catches a deleted passage on 2 of 2 affected cases and a changed figure on 1 of 2, raises no
+  false alarm on unaffected cases and none on a cosmetic edit, and catches nothing when a rule is
+  inverted in the source with every string intact. The inverted-rule blindness is E3's finding at
+  case level.
+- One pre-registered prediction was wrong: the superseded-note case was declared blind and went
+  red, for two reasons at once that the report cannot separate (a real regression in the agent's
+  answer, and a gold id that no longer exists after a rename).
+- The harness cannot tell a broken agent from a stale case: the check that fires on a changed
+  figure fires whether the agent got worse or the policy legitimately moved. That false-alarm
+  path was not exercised by this agent and is written down as unmeasured.
+- Every detection came from `case-facts` and `evidence`, the string checks; `cited-numbers` and
+  `word-floor` fired zero times on these answers. The check that failed as a correctness gate is
+  the one that does the harness's job.
+- `research/e5.py` and `tests/test_regressions.py`, which run the whole experiment as a test.
+
 ## 0.5.0
 
 - `fact` is now `case-facts` and `overlap` is now `answer-overlap`, in the check names and in

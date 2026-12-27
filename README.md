@@ -13,8 +13,13 @@ whole of it. A keyless check cannot tell a correct answer from a wrong one on da
 seen: measured against answers written by people who never saw this tool, the two checks that
 could run flagged 19 of 20 and 13 of 20 of the correct ones. What a keyless check can do is
 tell you whether an answer still rests on what the case was built on, which is the question a
-regression is. `docs/research.md` has both experiments, the bar they were measured against,
-and what each check would have to do to be worth keeping.
+regression is.
+
+Measured on that job, on four passing cases: it catches a deleted passage on both cases that
+depend on it, raises no false alarm on the cases that do not, and is blind to a rule inverted in
+the source, because every string of the rule is still there. It also cannot tell a broken agent
+from a case that has gone stale. `docs/research.md` has the five experiments, the bar each was
+measured against, and what each check would have to do to be worth keeping.
 
 ## Five commands
 
