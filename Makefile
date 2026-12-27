@@ -5,10 +5,11 @@ PY ?= python3
 STATE ?= .precedent
 Q ?= who has to sign off on a refund before the money moves?
 
-.PHONY: help demo test case check check-broken claim clean
+.PHONY: help demo scan test case check check-broken claim clean
 
 help:
 	@echo "make demo     run the loop on the near-duplicate failure, before and after the fix"
+	@echo "make scan     propose cases from the turns where a person corrected the agent"
 	@echo "make test     the test suite"
 	@echo "make case     capture the failure in examples/runs/import.jsonl into $(STATE)"
 	@echo "make check    replay the captured case against the fixed demo agent (passes)"
@@ -18,6 +19,9 @@ help:
 
 demo:
 	$(PY) demo/run.py
+
+scan:
+	$(PY) -m precedent.cli scan examples/scan
 
 test:
 	PYTHONPATH=. $(PY) -m unittest discover -s tests -p "test_*.py"

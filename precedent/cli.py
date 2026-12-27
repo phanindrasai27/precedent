@@ -1,6 +1,7 @@
 """The four verbs.
 
   add     freeze one turn from a transcript as a case
+  scan    propose cases from the turns where a person corrected the agent
   check   replay every case against the agent, or re-check the answers already recorded
   claim   write the case results as claims in the shared record
   show    one case in full, as a person reads it
@@ -16,7 +17,7 @@ import sys
 from pathlib import Path
 
 from . import case as case_mod
-from . import checks, claim as claim_mod, replay, transcript
+from . import checks, claim as claim_mod, replay, scan as scan_mod, transcript
 
 DEFAULT_STATE = ".precedent"
 
@@ -37,7 +38,7 @@ def _print_result(result) -> None:
 
 
 def cmd_add(args) -> int:
-    run = transcript.load(args.transcript)
+    run = transcript.load(args.transcript, turn=args.turn)
     case = case_mod.build(
         run,
         expected_answer=args.expected,
@@ -52,7 +53,8 @@ def cmd_add(args) -> int:
     )
     path = case_mod.save(case, _state(args))
     print(f"case {case.id}")
-    print(f"  from      {run.shape} transcript {run.path} (sha {run.sha256})")
+    where = f"turn {run.turn} of {run.turns}" if run.turns > 1 else "the only turn"
+    print(f"  from      {run.shape} transcript {run.path} (sha {run.sha256}, {where})")
     print(f"  input     {case.input}")
     print(f"  answered  {case.observed}")
     print(f"  expected  {case.expected['answer']}")
@@ -153,6 +155,45 @@ def cmd_claim(args) -> int:
     return reading["exit"]
 
 
+def cmd_scan(args) -> int:
+    found = scan_mod.scan(args.folder, limit=args.limit)
+    if args.json:
+        payload = dict(found)
+        payload["proposals"] = [p.as_dict() for p in found["proposals"]]
+        print(json.dumps(payload, indent=1))
+        return 0
+    print(f"scan  {found['folder']}  {found['files']} transcript(s), "
+          f"{found['total']} proposal(s), {found['high']} high")
+    if not found["proposals"]:
+        print("  no correction found. That is not the same as no failure: it means nobody")
+        print("  wrote 'no' or 'that is wrong' after an answer in these transcripts.")
+    for n, p in enumerate(found["proposals"], 1):
+        print()
+        print(f"{n}  {p.confidence:<6}  {p.path}  turn {p.turn}  (line {p.correction_line})")
+        print(f"   asked      {p.question}")
+        print(f"   answered   {p.answer}")
+        print(f"   corrected  {p.correction!r}")
+        why = p.marker + (f"; the correction adds: {', '.join(p.added)}" if p.added else
+                          "; it adds no new words, so read it before capturing")
+        print(f"   because    {why}")
+        if p.next_answer and p.next_answer != p.answer:
+            print(f"   next       {p.next_answer}")
+        print(f"   capture    {p.command()}")
+        print(f"   expected   {p.expected_source}")
+    if found["skipped"]:
+        print()
+        print(f"  {len(found['skipped'])} file(s) could not be read:")
+        for item in found["skipped"][:5]:
+            reason = item["reason"]
+            if reason.startswith(item["path"]):
+                reason = reason[len(item["path"]):].lstrip(": ")
+            print(f"    {item['path']}: {reason}")
+    print()
+    print("nothing was written. A proposal is not a case: read the correction, edit the")
+    print("expected answer if it is only a fragment, then run the capture command.")
+    return 0
+
+
 def cmd_list(args) -> int:
     cases = case_mod.load_all(_state(args))
     if not cases:
@@ -212,6 +253,8 @@ def main(argv=None) -> int:
     add.add_argument("--why", default="", help="what went wrong, in the words of whoever saw it")
     add.add_argument("--gold", default="", help="the passage id that answers the question")
     add.add_argument("--min-overlap", type=float, default=0.5)
+    add.add_argument("--turn", type=int, default=0,
+                     help="which user turn to freeze, 1 for the first; default is the last")
     add.add_argument("--state", default=DEFAULT_STATE)
     add.set_defaults(func=cmd_add)
 
@@ -230,6 +273,12 @@ def main(argv=None) -> int:
     cl.add_argument("--out", default="", help="directory for claims.json and claim.md")
     cl.add_argument("--json", action="store_true")
     cl.set_defaults(func=cmd_claim)
+
+    sc = sub.add_parser("scan", help="propose cases from the turns where a person corrected the agent")
+    sc.add_argument("folder", help="a transcript, or a folder of them")
+    sc.add_argument("--limit", type=int, default=20)
+    sc.add_argument("--json", action="store_true")
+    sc.set_defaults(func=cmd_scan)
 
     ls = sub.add_parser("list", help="the cases in the state directory")
     ls.add_argument("--state", default=DEFAULT_STATE)

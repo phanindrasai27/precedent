@@ -8,9 +8,10 @@ against the agent on every change. Keyless, no model, no network, standard libra
 It is for the failure that is hardest to notice: an answer that is fluent, cites a real
 passage, and is wrong. Nothing crashes, no test fails, and a person reading it nods.
 
-## Four commands
+## Five commands
 
 ```console
+$ precedent scan transcripts/                       # find the turns a person corrected
 $ precedent add run.jsonl --expected-from clean-run.jsonl --why "answered from a truncated copy"
 $ precedent check --agent "my-agent --stdin"        # replay the case against the agent
 $ precedent check --recorded                        # or re-check the answers already captured
@@ -20,6 +21,39 @@ $ precedent claim                                   # write claims.json and clai
 The agent is any command. It gets the question on stdin and prints either plain text or
 `{"answer": ..., "used": [...], "evidence": [...]}`. Nothing is installed into it, wrapped,
 or imported, so it does not have to know this tool exists.
+
+## Finding the failures to capture
+
+A case set stays empty for one reason: capturing is work, and a person has to already know
+which turn went wrong. `scan` reads a folder of transcripts and finds the turns where the
+person corrected the agent, because that is a failure label written by the person, in their
+own words, at the moment they noticed.
+
+```
+$ precedent scan examples/scan
+scan  examples/scan  3 transcript(s), 1 proposal(s), 1 high
+
+1  high    examples/scan/session-01.jsonl  turn 1  (line 5)
+   asked      who has to sign off on a refund before the money moves?
+   answered   Refunds need sign-off before the money moves. [1]
+   corrected  'no, over 500 it is finance sign-off'
+   because    opens with a no; the correction adds: over, 500, finance
+   next       Refunds over 500 need finance sign-off before the money moves. [1]
+   capture    precedent add examples/scan/session-01.jsonl --turn 1 --expected 'Refunds over ...'
+   expected   the answer after the correction
+```
+
+Three things it does deliberately:
+
+- **it writes nothing.** A false case in the set is worse than a missing one, because it makes
+  every future green a lie. The output is a proposal and a command, and the person runs it.
+- **the turn is the question's turn, not the correction's.** Capturing the turn after a
+  correction freezes the answer that is already right, and the case passes forever.
+- **the expected answer is the agent's own answer after the correction**, because a person
+  accepted it by not correcting it again. When there is nothing after it, the correction is
+  used and labelled a fragment.
+
+`--turn` works on `add` too, for any transcript with more than one exchange.
 
 ## The demo, with its numbers
 
@@ -119,7 +153,7 @@ checked.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 50 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 64 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
@@ -128,9 +162,9 @@ Python 3.10 or newer. Nothing else.
 ## Layout
 
 ```
-precedent/          the tool: transcript readers, checks, replay, claim emitter
+precedent/          the tool: transcript readers, scan, checks, replay, claim emitter
 precedent/_vendor/  the shared claim record, copied verbatim from the basis contract
 examples/           a notes agent, its notes, and the import that breaks it
 demo/run.py         the loop, once, with its numbers
-tests/              50 tests
+tests/              64 tests
 ```

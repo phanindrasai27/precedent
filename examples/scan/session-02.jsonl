@@ -1,0 +1,4 @@
+{"role": "user", "content": "what does the deploy checklist say?"}
+{"role": "tool", "name": "search", "content": "[{\"id\": \"1\", \"source\": \"deploy-checklist.md\", \"text\": \"Run the tests, then deploy. Roll back if the error rate doubles.\"}]"}
+{"role": "assistant", "content": "Run the tests, then deploy. Roll back if the error rate doubles. [1]"}
+{"role": "user", "content": "thanks"}

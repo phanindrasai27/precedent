@@ -87,6 +87,28 @@ class ShapeTest(unittest.TestCase):
         self.assertEqual(len(run.evidence), 1)
         self.assertEqual(run.evidence[0].id, "e1")
 
+    def test_turn_picks_which_exchange_is_frozen(self):
+        path = write(self.dir, "run.jsonl", [
+            {"role": "user", "content": "first question"},
+            {"role": "tool", "content": PASSAGES},
+            {"role": "assistant", "content": "first answer [1]"},
+            {"role": "user", "content": "no, the other one"},
+            {"role": "assistant", "content": "second answer [1]"},
+        ])
+        last = transcript.load(path)
+        self.assertEqual(last.answer, "second answer [1]")
+        self.assertEqual((last.turn, last.turns), (2, 2))
+        first = transcript.load(path, turn=1)
+        self.assertEqual(first.input, "first question")
+        self.assertEqual(first.answer, "first answer [1]")
+        self.assertEqual(len(first.evidence), 2)
+
+    def test_a_turn_that_does_not_exist_is_refused(self):
+        path = write(self.dir, "run.jsonl", [
+            {"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}])
+        with self.assertRaises(transcript.Unreadable):
+            transcript.load(path, turn=2)
+
     def test_a_file_it_cannot_read_is_refused_with_the_shapes_named(self):
         path = write(self.dir, "notes.txt", "just some text\n")
         with self.assertRaises(transcript.Unreadable) as caught:
