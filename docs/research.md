@@ -91,10 +91,10 @@ Four corpora were used, none of them built by the author of the checks.
 | corpus | what it is | why it is independent |
 |---|---|---|
 | C1, real corrections | 25 corrected turns from 458 user turns, 1 to 22 December 2026, private | the failures were labelled by the person living them |
-| C2, alternative answers | 20 questions from money.stackexchange.com, each with the top answer, a second correct answer by a different author, and a downvoted answer | every answer written by someone who has never seen the tool; the wrong ones labelled wrong by other readers voting |
-| C3, paraphrases | 5 Wikipedia articles paired with their Simple English counterparts, 117 sentences | two articles on one subject, written independently by different editors |
+| C2, alternative answers | 20 questions from money.stackexchange.com, fetched 27 December 2026, each with the top answer, a second correct answer by a different author, and a downvoted answer | every answer written by someone who has never seen the tool; the wrong ones labelled wrong by other readers voting |
+| C3, paraphrases | 5 Wikipedia articles paired with their Simple English counterparts, fetched 27 December 2026, 117 sentences | two articles on one subject, written independently by different editors |
 | C4, ordinary answers | 60 answers from C2 | prose that was never meant to be a refusal or a support claim |
-| C5, a case set and its corpus | four passing cases over `examples/imported`, plus six edits to that corpus | the edits are declared as visible or blind before the run, and the agent is extractive, so the answer changes only because the corpus did |
+| C5, a case set and its corpus | three passing cases over `examples/imported` at commit `68a01cd`, plus six edits to that corpus | the edits are declared as visible or blind before the run, and the agent is extractive, so the answer changes only because the corpus did |
 
 The bar, fixed before any result:
 
@@ -391,6 +391,18 @@ found in this family, and one more file that is not a graded run at all.
 | `undone/results/blind-verdicts.jsonl` | 126 | 65 | `flagged` against `class` | exit 3 |
 | `vault-bookmarks/.../falsifier-anchor-per-item.json` | 30 | 19 | `exact` | exit 3 |
 | `vault-bookmarks/.../falsifier-elliptical-per-item.json` | 40 | - | none | not a graded run |
+
+The numbers are for `undone` at commit `66c17e2` and `vault-bookmarks` at commit `db71749`, the
+commits those working trees were on when the runs were read. Both trees were clean, so the files
+are the ones those commits hold, and these are their sha256 sums, first eight characters, so a
+reader can check the exact bytes rather than trusting a path:
+
+```
+undone/results/blind-run-1.verdicts.jsonl        a966e37c
+undone/results/blind-verdicts-run1.jsonl         ffb62fdc
+undone/results/blind-verdicts.jsonl              36377e26
+vault-bookmarks/.../falsifier-anchor-per-item.json  7538923e
+```
 
 **As it stands, zero of four.** Every one exits 3 and says "nothing to propose from: no row
 carries a verdict", which is the right answer: none of those columns is a verdict the tool reads,
