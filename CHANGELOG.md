@@ -18,6 +18,13 @@
   to 2 of 2). The fix also raised the firing on a right answer that reports the old figure from 6
   to 7 of 7, and 5 of 7 wrong facts written in other words still pass it.
 - Neither check can be a gate on this evidence; `docs/research.md` section 7 says what each one is.
+- The section 7.2 table says which way each row runs. The trap firing on a right answer that reports
+  the old fact is a 100% false-alarm rate on correct answers, not a success, and the table now says
+  so instead of leaving the prose to undo it (#4).
+- Section 7 says what the repository cannot show: the gold and the rubric are committed with the
+  runs, so the order they were written in is the author's account, not something the tree proves.
+  What the tree does show is that the gold differs from the passages the runs retrieved, which rules
+  out deriving it from the answers (#5).
 - `research/e7.py`, `research/e8.py`, `tests/test_checks.py`, `tests/test_research.py`.
 - 176 tests.
 

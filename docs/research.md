@@ -514,9 +514,17 @@ that no fresh run was needed to find.
 The corpus is the three folders the repository ships: `notes` (clean), `imported` (twelve
 truncated copies of one note) and `stale` (a superseded 2024 policy beside the current note). Five
 questions, one of them out-of-evidence, so fifteen fresh runs. Each answer is labelled right or
-wrong against the current note by the rubric in `research/e7.py`, written before the labels were
-applied: right when the sentence it quotes answers the question as the current note answers it,
-wrong when it quotes a superseded or truncated copy, or drops the fact the question asks for.
+wrong against the current note by the rubric in `research/e7.py`: right when the sentence it quotes
+answers the question as the current note answers it, wrong when it quotes a superseded or truncated
+copy, or drops the fact the question asks for.
+
+**What the tree cannot show.** `research/gold.jsonl` and the rubric are committed with the runs
+that score against them, and a file committed with a run is consistent with being written before it
+and with being written after it. So the ordering is the author's account of how the work was done,
+not something a reader can check. What the tree can show is that the gold was not read off the
+answers, which is the defect this section says it fixed: `approve-stale`'s transcript lists
+`policy-2024.md` first, and the gold for that question is `refunds.md`. A gold derived from what
+the runs retrieved would have named the other file.
 
 Of the twelve runs that have a gold:
 
@@ -556,19 +564,21 @@ What the design has to avoid is deriving the wrong fact from the answer being sc
 is what makes the number meaningless. `research/e8.py` writes seven wrong facts down before any
 run, one per superseded fact, and the wrong answer is produced afterwards by the extractive agent
 from the superseded note alone. The builder knows the answer; the builder does not read the answer
-before naming the fact.
+before naming the fact. As in 7.1, that ordering is the author's account: the wrong facts and the
+runs are committed together, so the tree shows the wrong answers came from the superseded notes and
+not from the facts, but not which was written first.
 
 The corpus is seven questions on the shipped notes, each with a current note and a superseded one
 that states one fact differently: 250 for 500 in both refund questions, three stages for two,
 triples for doubles, 25 for 29, 9,000 for 12,000, and two retries for three.
 
-| | now | before this change |
-|---|---|---|
-| fires on the answer that repeats the named fact | 7 of 7 | 6 of 7 |
-| passes the right answer | 7 of 7 | 7 of 7 |
-| a wrong fact in other words | 2 of 7 | 2 of 7 |
-| a number written another way | 2 of 2 | 0 of 2 |
-| a right answer that reports the old fact | 7 of 7 | 6 of 7 |
+| | now | before this change | which way is good |
+|---|---|---|---|
+| fires on the answer that repeats the named fact | 7 of 7 | 6 of 7 | high: the check caught a wrong answer |
+| passes the right answer | 7 of 7 | 7 of 7 | high: no false alarm |
+| a wrong fact in other words | 2 of 7 | 2 of 7 | high: 5 of 7 wrong answers got through |
+| a number written another way | 2 of 2 | 0 of 2 | high: the fact was caught in the form it was written |
+| fires on a right answer that reports the old fact | 7 of 7 | 6 of 7 | **low: every one is a false alarm on a correct answer** |
 
 **It had the defect `case-facts` was fixed for.** The check compared substrings, so a case naming
 `9000` stayed green on an answer that said `9,000`, and a case naming `three` stayed green on `3

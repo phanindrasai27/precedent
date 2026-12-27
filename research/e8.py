@@ -197,10 +197,10 @@ def render(m: dict) -> str:
         f"  {'':<24}{'now':<10}{'before this change':<10}",
         f"  {'teeth: fires on the wrong answer':<42}{m['teeth']} of {n:<6}{m['teeth_old']} of {n}",
         f"  {'control: passes the right answer':<42}{m['control_pass']} of {n}",
-        f"  {'a wrong fact in other words':<42}{m['paraphrase']} of {n:<6}{m['paraphrase_old']} of {n}",
-        f"  {'a number written another way':<42}{m['form']} of {m['form_n']:<6}"
+        f"  {'catches a wrong fact in other words':<42}{m['paraphrase']} of {n:<6}{m['paraphrase_old']} of {n}",
+        f"  {'catches a number written another way':<42}{m['form']} of {m['form_n']:<6}"
         f"{m['form_old']} of {m['form_n']}",
-        f"  {'a right answer that reports the old fact':<42}{m['history']} of {m['history_n']:<6}"
+        f"  {'fires on a right answer (false alarm)':<42}{m['history']} of {m['history_n']:<6}"
         f"{m['history_old']} of {m['history_n']}",
         f"  {'  of those, the fact check passes it':<42}{m['history_facts']} of {m['history_n']}",
         "",
