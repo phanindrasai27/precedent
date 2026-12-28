@@ -137,6 +137,29 @@ def load(path):
     return ([Claim(**c).validate() for c in raw["claims"]], raw.get("not_attempted") or [])
 
 
+def merge(paths):
+    """Read several claim sets as one answer, refusing a duplicate id.
+
+    A set is one document with unique claim ids. Two emitters run over one corpus produce two
+    documents, and reading them one at a time is what made the chain concatenate by hand before
+    it could answer. A duplicate id is refused rather than resolved: two claims under one id are
+    one claim with two verdicts, and there is no honest way to pick between them.
+    """
+    claims, not_attempted, seen = [], [], {}
+    for path in paths:
+        loaded, skipped = load(path)
+        for c in loaded:
+            if c.id in seen:
+                raise InvalidClaim(
+                    f"{path} and {seen[c.id]} both carry the claim id {c.id!r}. One id is one "
+                    f"claim, and two verdicts under it cannot be merged; give one of them a "
+                    f"different id.")
+            seen[c.id] = str(path)
+            claims.append(c)
+        not_attempted.extend(skipped)
+    return claims, not_attempted
+
+
 def dump(claims, path, not_attempted=None) -> None:
     payload = {"format": FORMAT, "claims": [c.to_dict() for c in claims]}
     if not_attempted:

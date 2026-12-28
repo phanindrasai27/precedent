@@ -84,6 +84,33 @@ class ProposeTest(unittest.TestCase):
         # And the case it captured has teeth: the recorded answer is the wrong one.
         self.assertEqual(cli.main(["check", "--recorded", "--state", self.state]), 1)
 
+    def test_a_run_graded_met_and_not_met_is_read(self):
+        # The words an eval harness writes when it grades against a criterion. A results file
+        # saying "not_met" on the failing row was read as carrying no verdict, and the tool
+        # refused a perfectly graded run; that is a vocabulary mismatch between two tools in the
+        # same family, and it stops a stranger at the second step of the chain.
+        path = self.write_run([
+            {"id": "1", "question": QUESTION, "answer": WRONG, "verdict": "not_met", "gold": RIGHT},
+            {"id": "2", "question": "Where is the office?", "answer": "On Mill Street.",
+             "verdict": "met", "gold": "On Mill Street."},
+        ])
+        code, out, _ = run_cli(["propose", path])
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 graded, 1 not met", out)
+        self.assertIn("graded     not met", out)
+        self.assertIn(QUESTION, out)
+
+    def test_the_other_spellings_of_not_met_are_the_same_word(self):
+        for word in ("not met", "not-met", "NOT_MET", "unmet"):
+            with self.subTest(word=word):
+                path = self.write_run([
+                    {"id": "1", "question": QUESTION, "answer": WRONG, "verdict": word,
+                     "gold": RIGHT}])
+                code, out, _ = run_cli(["propose", path])
+                self.assertEqual(code, 0, out)
+                self.assertIn("1 not met", out)
+                self.assertIn("graded     not met", out)
+
     def test_a_run_with_no_failures_says_it_has_none(self):
         path = self.write_run([
             {"id": 1, "question": QUESTION, "answer": RIGHT, "correct": True},

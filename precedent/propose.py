@@ -37,8 +37,20 @@ ITEM_ID = ("id", "qid", "item_id", "question_id", "case_id", "idx")
 TRANSCRIPT = ("transcript", "trace", "messages", "session", "transcript_path", "messages_path")
 REASON = ("reason", "error", "notes", "note", "comment", "judge", "why", "critique", "feedback")
 
-FAIL_WORDS = ("fail", "failed", "false", "incorrect", "wrong", "no", "error", "missed")
-PASS_WORDS = ("pass", "passed", "true", "correct", "right", "yes", "ok", "hit")
+# A graded run does not have one vocabulary. "met" and "not met" are what an eval harness writes
+# when it grades against a criterion, and they are the first words a stranger's results file is
+# likely to carry: a run written with them was read as carrying no verdict at all, so the tool
+# refused a perfectly graded file with "no row carries a verdict". Underscores and hyphens are
+# normalised to spaces before the comparison, so not_met, not-met and "not met" are one word.
+FAIL_WORDS = ("fail", "failed", "false", "incorrect", "wrong", "no", "error", "missed", "miss",
+              "not met", "notmet", "unmet", "not satisfied", "unsatisfied", "did not pass")
+PASS_WORDS = ("pass", "passed", "true", "correct", "right", "yes", "ok", "hit", "met",
+              "satisfied", "fulfilled", "did pass")
+
+
+def _normal(word: str) -> str:
+    """One spelling for a verdict word: lowercase, underscores and hyphens read as spaces."""
+    return " ".join(str(word).lower().replace("_", " ").replace("-", " ").split())
 
 # The lists a run is usually wrapped in when it is a .json file rather than .jsonl.
 WRAPPERS = ("results", "rows", "items", "data", "examples", "records", "evals")
@@ -108,7 +120,7 @@ def verdict_of(row: dict, named: str = "") -> str:
         if value == 1:
             return "pass"
         return ""
-    word = str(value).strip().lower()
+    word = _normal(value)
     if word in FAIL_WORDS:
         return "fail"
     if word in PASS_WORDS:
