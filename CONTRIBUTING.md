@@ -12,6 +12,8 @@ Small repo, three rules.
    re-run `make demo` and `make test`, and update the numbers the change moved, or say in the
    pull request which claim is now stale.
 
+**Where to start.** The open asks across this family, each with the command that decides it is done, are in [contributing.md](https://github.com/phanindrasai27/evidence/blob/main/contributing.md). This repository's own open asks are the issues labelled [`good first issue`](https://github.com/phanindrasai27/precedent/labels/good%20first%20issue), and `kind:` and `size:` on each one say what it is and how long it should take.
+
 ## Before you write code
 
 A wrong verdict has its own issue form: a case that passes when the agent is still wrong, or
