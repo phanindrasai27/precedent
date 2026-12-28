@@ -44,6 +44,12 @@ than guessing.
 The walkthrough runs the pair on a public trace from an agent that is not ours, and lists the six
 places where the path still does not work.
 
+Six repositories sit around the pair: `trueline` asks the retrieval version of this question, `undone`
+gives a grader something to be tested against, `swarmtest` decides which generated tests to keep,
+`github-talker` answers questions about a repository with citations, and `cadence` and
+`vault-bookmarks` are phone apps. [Where to start](https://github.com/phanindrasai27/evidence) says
+what each one answers and which to open first.
+
 ## The precondition
 
 **It is valid while the corpus is frozen.** Every check compares an answer against the source the
