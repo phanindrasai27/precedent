@@ -26,13 +26,19 @@ jobs:
       - name: the claim set, resolved against this repository's command registry
         run: |
           make claim STATE=demo/out/state
-          python3 - <<'PY'
-          import json, pathlib, sys
+          # Ids resolve as `precedent.<name>` out of a family root, so the runner needs one that
+          # holds this checkout under its own name. A bare checkout of this repository has no
+          # directory called precedent beside it, and pointing the root at the repository itself
+          # would look for precedent/precedent/claims/commands.json and find nothing.
+          family="$(mktemp -d)"
+          ln -s "$PWD" "$family/precedent"
+          FAMILY="$family" python3 - <<'PY'
+          import json, os, pathlib, sys
           sys.path.insert(0, "precedent/_vendor")
           from basis import record
           from basis.commands import Registry
 
-          registry = Registry(pathlib.Path(".").parent)   # ids resolve as `precedent.<name>`
+          registry = Registry(pathlib.Path(os.environ["FAMILY"]))
           claims, skipped = record.load("claims/basis.json", registry=registry)
           answer = record.read(claims, skipped)
           print(f"{len(claims)} claims, {answer['state']}")
