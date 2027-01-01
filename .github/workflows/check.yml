@@ -20,3 +20,21 @@ jobs:
         run: python3 -m unittest discover -s tests -p "test_*.py"
       - name: the loop, before and after the fix
         run: python3 demo/run.py
+      # The one repository that speaks the record has to gate on it. Until this step existed,
+      # precedent emitted five claims in the shared format and nothing ever read them: a claim
+      # set nobody runs is a document, not a check.
+      - name: the claim set, resolved against this repository's command registry
+        run: |
+          make claim STATE=demo/out/state
+          python3 - <<'PY'
+          import json, pathlib, sys
+          sys.path.insert(0, "precedent/_vendor")
+          from basis import record
+          from basis.commands import Registry
+
+          registry = Registry(pathlib.Path(".").parent)   # ids resolve as `precedent.<name>`
+          claims, skipped = record.load("claims/basis.json", registry=registry)
+          answer = record.read(claims, skipped)
+          print(f"{len(claims)} claims, {answer['state']}")
+          sys.exit(0 if answer["state"] in ("holds", "incomplete") else 1)
+          PY
