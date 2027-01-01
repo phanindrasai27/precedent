@@ -96,7 +96,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
     by_id = {c.id: c for c in cases}
     claims: list = []
     not_attempted: list = []
-    basis = _basis_line(command, exit_code)
+    basis = "precedent.check: " + _basis_line(command, exit_code)
 
     # 1. does every captured failure still fail
     units = []
@@ -118,7 +118,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
     if units:
         claims.append(gate(
             "cases-pass", f"the captured case set ({len(units)} case{'s' if len(units) != 1 else ''})",
-            units, "cases", basis=basis, emitted_by=EMITTER,
+            units, "cases", basis=basis, command="precedent.check", emitted_by=EMITTER,
             cannot_see=[
                 "whether the captured case is the only thing this agent gets wrong: a case set is a memory of failures, not a measure of the agent",
                 "whether the agent is right about anything not in the set",
@@ -143,7 +143,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
         claims.append(gate(
             "cited-numbers-hold", "the answers the agent produced for the case set",
             units, "cited cases",
-            basis=basis, emitted_by=EMITTER,
+            basis=basis, command="precedent.check", emitted_by=EMITTER,
             cannot_see=[
                 "whether the passage is the text at the cited lines; that is a different check (basis/citation) on a different object",
                 "an answer with no citations at all: nothing in it can be tied to a passage, and that case is declared unattempted rather than counted as wrong",
@@ -163,7 +163,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
         claims.append(gate(
             "case-facts", "the facts each case was recorded with",
             units, "cases with named facts",
-            basis=basis, emitted_by=EMITTER,
+            basis=basis, command="precedent.check", emitted_by=EMITTER,
             cannot_see=[
                 "an answer that contains the right fact and is still wrong about something else",
                 "a fact written differently: these are strings, not meanings, which is why a case says which strings it checks",
@@ -182,7 +182,7 @@ def build(results: list, cases: list, command: str, exit_code: int) -> tuple:
         claims.append(gate(
             "refusals-hold", "questions the passages do not answer",
             units, "out-of-evidence cases",
-            basis=basis, emitted_by=EMITTER,
+            basis=basis, command="precedent.check", emitted_by=EMITTER,
             cannot_see=[
                 "a question the corpus does not answer that the agent answers correctly from somewhere else, which this would call a failure",
                 "whether the refusal is useful to a reader",

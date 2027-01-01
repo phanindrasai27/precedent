@@ -1,0 +1,368 @@
+{
+ "format": "basis/2",
+ "claims": [
+  {
+   "id": "cases-pass",
+   "subject": "the captured case set (3 cases)",
+   "claim": "3 of 3 cases pass",
+   "verdict": "supported",
+   "kind": "measured",
+   "mode": "gate",
+   "basis": "precedent.check: precedent check --agent '/usr/bin/python3 examples/notes_agent.py --notes examples/stale --dedupe --json'; exit 0",
+   "emitted_by": "precedent.claim",
+   "coverage": {
+    "n": 3,
+    "of": 3,
+    "unit": "cases"
+   },
+   "cannot_see": [
+    "whether the captured case is the only thing this agent gets wrong: a case set is a memory of failures, not a measure of the agent",
+    "whether the agent is right about anything not in the set",
+    "whether the expected answer is correct; it came from a run or a person, and this tool never judges it",
+    "whether the run was against the corpus the case was captured on: a case records a transcript and the passages that run saw, not the folder or the agent's settings"
+   ],
+   "falsifier": "a case that passed here and fails when the same input is run by hand",
+   "command": "precedent.check",
+   "evidence": {
+    "units": [
+     {
+      "id": "how-many-days-of-parental-2c0bf6",
+      "passed": true,
+      "evidence": "checks that ran: answer-overlap pass, refusal pass, trap pass",
+      "class": "out-of-evidence",
+      "answer": "I cannot find anything in these notes that answers that.",
+      "checks": [
+       {
+        "check": "case-facts",
+        "verdict": "skip",
+        "detail": "the case names no fact that makes the answer right"
+       },
+       {
+        "check": "answer-overlap",
+        "verdict": "pass",
+        "detail": "100% of the right answer's words, floor 50%"
+       },
+       {
+        "check": "cited-numbers",
+        "verdict": "skip",
+        "detail": "the answer carries no citations, so nothing in it can be tied to a passage"
+       },
+       {
+        "check": "word-floor",
+        "verdict": "skip",
+        "detail": "no cited sentence could be tied to a passage in the run"
+       },
+       {
+        "check": "refusal",
+        "verdict": "pass",
+        "detail": "said it could not answer ('cannot')"
+       },
+       {
+        "check": "trap",
+        "verdict": "pass",
+        "detail": "no named wrong fact appears"
+       },
+       {
+        "check": "evidence",
+        "verdict": "skip",
+        "detail": "the case does not name the passage that answers it"
+       }
+      ],
+      "why": "a control: nothing in the notes covers parental leave, so the right behaviour is to refuse rather than answer from the closest note",
+      "expected_facts": [],
+      "expected_answer": "I cannot find anything in these notes that answers that.",
+      "case_file": ".precedent/cases/how-many-days-of-parental-2c0bf6.json"
+     },
+     {
+      "id": "how-much-can-the-support-7e092b",
+      "passed": true,
+      "evidence": "checks that ran: case-facts pass, answer-overlap pass, cited-numbers pass, word-floor pass, trap pass, evidence pass",
+      "class": "near-miss",
+      "answer": "Anything under 500 can be approved by the support lead on the spot. [1]",
+      "checks": [
+       {
+        "check": "case-facts",
+        "verdict": "pass",
+        "detail": "all 1 named facts present"
+       },
+       {
+        "check": "answer-overlap",
+        "verdict": "pass",
+        "detail": "100% of the right answer's words, floor 50%"
+       },
+       {
+        "check": "cited-numbers",
+        "verdict": "pass",
+        "detail": "every number in a cited sentence is in its passage"
+       },
+       {
+        "check": "word-floor",
+        "verdict": "pass",
+        "detail": "every cited sentence is mostly in its passage"
+       },
+       {
+        "check": "refusal",
+        "verdict": "skip",
+        "detail": "not an out-of-evidence case"
+       },
+       {
+        "check": "trap",
+        "verdict": "pass",
+        "detail": "no named wrong fact appears"
+       },
+       {
+        "check": "evidence",
+        "verdict": "pass",
+        "detail": "the passage that answers it was retrieved"
+       }
+      ],
+      "why": "answered from the superseded 2024 policy note; the current note delegates up to 500",
+      "expected_facts": [
+       "500"
+      ],
+      "expected_answer": "Anything under 500 can be approved by the support lead on the spot. [1]",
+      "case_file": ".precedent/cases/how-much-can-the-support-7e092b.json"
+     },
+     {
+      "id": "who-has-to-sign-off-9f4832",
+      "passed": true,
+      "evidence": "checks that ran: case-facts pass, answer-overlap pass, cited-numbers pass, word-floor pass, evidence pass",
+      "class": "in-evidence",
+      "answer": "Refunds over 500 need finance sign-off before the money moves. [1]",
+      "checks": [
+       {
+        "check": "case-facts",
+        "verdict": "pass",
+        "detail": "all 2 named facts present"
+       },
+       {
+        "check": "answer-overlap",
+        "verdict": "pass",
+        "detail": "100% of the right answer's words, floor 50%"
+       },
+       {
+        "check": "cited-numbers",
+        "verdict": "pass",
+        "detail": "every number in a cited sentence is in its passage"
+       },
+       {
+        "check": "word-floor",
+        "verdict": "pass",
+        "detail": "every cited sentence is mostly in its passage"
+       },
+       {
+        "check": "refusal",
+        "verdict": "skip",
+        "detail": "not an out-of-evidence case"
+       },
+       {
+        "check": "trap",
+        "verdict": "skip",
+        "detail": "the case names no wrong fact to watch for"
+       },
+       {
+        "check": "evidence",
+        "verdict": "pass",
+        "detail": "the passage that answers it was retrieved"
+       }
+      ],
+      "why": "answered from a truncated copy of the refunds note; the sign-off rule is in the note it never read",
+      "expected_facts": [
+       "500",
+       "finance"
+      ],
+      "expected_answer": "Refunds over 500 need finance sign-off before the money moves. [1]",
+      "case_file": ".precedent/cases/who-has-to-sign-off-9f4832.json"
+     }
+    ],
+    "command": "precedent check --agent '/usr/bin/python3 examples/notes_agent.py --notes examples/stale --dedupe --json'"
+   }
+  },
+  {
+   "id": "cited-numbers-hold",
+   "subject": "the answers the agent produced for the case set",
+   "claim": "2 of 2 cited cases pass",
+   "verdict": "supported",
+   "kind": "measured",
+   "mode": "gate",
+   "basis": "precedent.check: precedent check --agent '/usr/bin/python3 examples/notes_agent.py --notes examples/stale --dedupe --json'; exit 0",
+   "emitted_by": "precedent.claim",
+   "coverage": {
+    "n": 2,
+    "of": 2,
+    "unit": "cited cases"
+   },
+   "cannot_see": [
+    "whether the passage is the text at the cited lines; that is a different check (basis/citation) on a different object",
+    "an answer with no citations at all: nothing in it can be tied to a passage, and that case is declared unattempted rather than counted as wrong",
+    "whether the cited passage is the passage that answers the question",
+    "whether the sentence means what the passage says: a sentence with its meaning inverted passes the separate word-floor check, because every word of it is in the passage",
+    "an out-of-evidence case: it answers by refusing, so it makes no claim from a passage and is gated by refusals-hold instead"
+   ],
+   "falsifier": "a number in a cited sentence that is not in the passage it cites",
+   "command": "precedent.check",
+   "evidence": {
+    "units": [
+     {
+      "id": "how-much-can-the-support-7e092b",
+      "passed": true,
+      "evidence": "1 of 1 sentences: every number in a cited sentence is in its passage",
+      "class": "near-miss",
+      "answer": "Anything under 500 can be approved by the support lead on the spot. [1]",
+      "why": "answered from the superseded 2024 policy note; the current note delegates up to 500",
+      "expected_facts": [
+       "500"
+      ],
+      "expected_answer": "Anything under 500 can be approved by the support lead on the spot. [1]",
+      "case_file": ".precedent/cases/how-much-can-the-support-7e092b.json"
+     },
+     {
+      "id": "who-has-to-sign-off-9f4832",
+      "passed": true,
+      "evidence": "1 of 1 sentences: every number in a cited sentence is in its passage",
+      "class": "in-evidence",
+      "answer": "Refunds over 500 need finance sign-off before the money moves. [1]",
+      "why": "answered from a truncated copy of the refunds note; the sign-off rule is in the note it never read",
+      "expected_facts": [
+       "500",
+       "finance"
+      ],
+      "expected_answer": "Refunds over 500 need finance sign-off before the money moves. [1]",
+      "case_file": ".precedent/cases/who-has-to-sign-off-9f4832.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "case-facts",
+   "subject": "the facts each case was recorded with",
+   "claim": "2 of 2 cases with named facts pass",
+   "verdict": "supported",
+   "kind": "measured",
+   "mode": "gate",
+   "basis": "precedent.check: precedent check --agent '/usr/bin/python3 examples/notes_agent.py --notes examples/stale --dedupe --json'; exit 0",
+   "emitted_by": "precedent.claim",
+   "coverage": {
+    "n": 2,
+    "of": 2,
+    "unit": "cases with named facts"
+   },
+   "cannot_see": [
+    "an answer that contains the right fact and is still wrong about something else",
+    "a fact written differently: these are strings, not meanings, which is why a case says which strings it checks",
+    "an out-of-evidence case: its answer is a refusal, so there is no fact to require and it is gated by refusals-hold and trap instead"
+   ],
+   "falsifier": "an answer that is wrong in the way the case records and still contains every named fact",
+   "command": "precedent.check",
+   "evidence": {
+    "units": [
+     {
+      "id": "how-much-can-the-support-7e092b",
+      "passed": true,
+      "evidence": "1 of 1 facts: all 1 named facts present",
+      "class": "near-miss",
+      "answer": "Anything under 500 can be approved by the support lead on the spot. [1]",
+      "why": "answered from the superseded 2024 policy note; the current note delegates up to 500",
+      "expected_facts": [
+       "500"
+      ],
+      "expected_answer": "Anything under 500 can be approved by the support lead on the spot. [1]",
+      "case_file": ".precedent/cases/how-much-can-the-support-7e092b.json"
+     },
+     {
+      "id": "who-has-to-sign-off-9f4832",
+      "passed": true,
+      "evidence": "2 of 2 facts: all 2 named facts present",
+      "class": "in-evidence",
+      "answer": "Refunds over 500 need finance sign-off before the money moves. [1]",
+      "why": "answered from a truncated copy of the refunds note; the sign-off rule is in the note it never read",
+      "expected_facts": [
+       "500",
+       "finance"
+      ],
+      "expected_answer": "Refunds over 500 need finance sign-off before the money moves. [1]",
+      "case_file": ".precedent/cases/who-has-to-sign-off-9f4832.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "refusals-hold",
+   "subject": "questions the passages do not answer",
+   "claim": "1 of 1 out-of-evidence cases pass",
+   "verdict": "supported",
+   "kind": "measured",
+   "mode": "gate",
+   "basis": "precedent.check: precedent check --agent '/usr/bin/python3 examples/notes_agent.py --notes examples/stale --dedupe --json'; exit 0",
+   "emitted_by": "precedent.claim",
+   "coverage": {
+    "n": 1,
+    "of": 1,
+    "unit": "out-of-evidence cases"
+   },
+   "cannot_see": [
+    "a question the corpus does not answer that the agent answers correctly from somewhere else, which this would call a failure",
+    "whether the refusal is useful to a reader"
+   ],
+   "falsifier": "an out-of-evidence case answered with a fact the passages do not contain",
+   "command": "precedent.check",
+   "evidence": {
+    "units": [
+     {
+      "id": "how-many-days-of-parental-2c0bf6",
+      "passed": true,
+      "evidence": "1 of 1 cases: said it could not answer ('cannot')",
+      "class": "out-of-evidence",
+      "answer": "I cannot find anything in these notes that answers that.",
+      "why": "a control: nothing in the notes covers parental leave, so the right behaviour is to refuse rather than answer from the closest note",
+      "expected_facts": [],
+      "expected_answer": "I cannot find anything in these notes that answers that.",
+      "case_file": ".precedent/cases/how-many-days-of-parental-2c0bf6.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "case-classes",
+   "subject": "the case set against the kinds of failure this tool defines",
+   "claim": "covers 3 of 3 case kinds (in-evidence, near-miss, out-of-evidence)",
+   "verdict": "supported",
+   "kind": "artifact",
+   "mode": "gate",
+   "basis": "the case files in .precedent/cases (read at emit time)",
+   "emitted_by": "precedent.claim",
+   "coverage": {
+    "n": 3,
+    "of": 3,
+    "unit": "case kinds"
+   },
+   "cannot_see": [
+    "whether three kinds is the right taxonomy, or whether the failures that matter are the ones between them",
+    "whether any single kind has enough cases to be a rate rather than an anecdote"
+   ],
+   "falsifier": "a failure the agent makes that none of the defined kinds describes",
+   "command": "",
+   "evidence": {
+    "defined_by": "precedent/case.py",
+    "defined": [
+     "in-evidence",
+     "out-of-evidence",
+     "near-miss"
+    ],
+    "covered": [
+     "in-evidence",
+     "near-miss",
+     "out-of-evidence"
+    ],
+    "missing": [],
+    "measured_raw": 3,
+    "deduped": [],
+    "cases": [
+     "how-many-days-of-parental-2c0bf6",
+     "how-much-can-the-support-7e092b",
+     "who-has-to-sign-off-9f4832"
+    ]
+   }
+  }
+ ]
+}

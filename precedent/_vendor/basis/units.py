@@ -67,7 +67,8 @@ def completeness(claim_id: str, subject: str, measured, defined, defined_by: str
 
 
 def gate(claim_id: str, subject: str, units, unit_name: str, *, basis: str, cannot_see,
-         falsifier: str, emitted_by: str, kind: str = "measured", evidence=None) -> Claim:
+         falsifier: str, emitted_by: str, kind: str = "measured", evidence=None,
+         command: str = "") -> Claim:
     """A gate built from its units, each of which has to carry its own evidence.
 
     A unit with no evidence, or one marked as skipped, is refused rather than counted: a
@@ -92,7 +93,7 @@ def gate(claim_id: str, subject: str, units, unit_name: str, *, basis: str, cann
         id=claim_id, subject=subject,
         claim=f"{passed} of {of} {unit_name} pass",
         verdict="supported" if passed == of else "refuted",
-        kind=kind, mode="gate", basis=basis, emitted_by=emitted_by,
+        kind=kind, mode="gate", basis=basis, emitted_by=emitted_by, command=command,
         coverage={"n": passed, "of": of, "unit": unit_name},
         cannot_see=list(cannot_see), falsifier=falsifier,
         evidence={"units": units, **(evidence or {})},

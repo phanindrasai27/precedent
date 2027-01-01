@@ -28,7 +28,6 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
 
 FORMAT = "basis/2"
 
@@ -66,8 +65,8 @@ class Claim:
     coverage: dict          # {"n": int, "of": int, "unit": str}
     cannot_see: list        # what this check does not look at
     falsifier: str          # the observation that would change the verdict
+    command: str = ""       # a command id, `tool.name`, that basis.commands resolves and runs
     evidence: dict = field(default_factory=dict)
-    emitted_at: str = ""
 
     # -- the rules ---------------------------------------------------------
     def validate(self) -> "Claim":
@@ -98,17 +97,28 @@ class Claim:
                 f"supported. Either narrow the claim to what was measured and make the "
                 f"coverage match it, or mark it unproven; if n < of is the result itself, "
                 f"it is a finding, not a gate")
-        if self.kind == "measured" and not _BASIS_EVIDENCE.search(self.basis):
-            raise InvalidClaim(f"{self.id}: a measured claim has to name the command and its "
-                               f"exit code, got {self.basis!r}")
+        if self.kind == "measured":
+            # The hole this field closes: `basis` was a free sentence and the only check on it was
+            # a regex for the word "exit" and a digit. A sentence that mentions an exit code is not
+            # evidence. A measured claim now names a command id, and the id resolves in its tool's
+            # registry, where the argv and the expected exit code live. Nothing else counts.
+            if not self.command:
+                raise InvalidClaim(
+                    f"{self.id}: a measured claim names a command id (`tool.name`) that a registry "
+                    f"resolves and a runner executes; a sentence naming a command is not one")
+            if not _BASIS_EVIDENCE.search(self.basis):
+                raise InvalidClaim(f"{self.id}: a measured claim has to name the exit code it "
+                                   f"expects in `basis`, got {self.basis!r}")
+            if self.command not in self.basis:
+                raise InvalidClaim(
+                    f"{self.id}: `basis` does not name the command id {self.command!r}, so the "
+                    f"sentence and the evidence can drift apart")
         if not self.cannot_see or not all(isinstance(s, str) and s.strip() for s in self.cannot_see):
             # Every instrument in this family states its blind spot. A claim that claims
             # none is the one thing the record refuses to carry.
             raise InvalidClaim(f"{self.id}: a claim has to say what it cannot see")
         if not self.falsifier.strip():
             raise InvalidClaim(f"{self.id}: a claim has to say what would prove it false")
-        if not self.emitted_at:
-            self.emitted_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         return self
 
     def to_dict(self) -> dict:
@@ -128,16 +138,36 @@ an emitter chose not to run goes in the set-level `not_attempted` list, not in a
 never wrote. See MIGRATION.md."""
 
 
-def load(path):
-    """Read a claims file, refusing a shape this version cannot read honestly."""
+def resolve(claims, registry) -> list:
+    """Every claim whose command id does not resolve, or whose command does not do what its
+    registry entry says. This is the family's build gate: it refuses, it does not warn."""
+    problems = []
+    for claim in claims:
+        if not claim.command:
+            continue
+        problems.extend(f"{claim.id}: {why}" for why in registry.check(claim.command))
+    return problems
+
+
+def load(path, registry=None):
+    """Read a claims file, refusing a shape this version cannot read honestly.
+
+    With a registry, every command id is resolved and run, and a claim whose id does not resolve
+    is refused here rather than at review. That is the difference between a document and a gate.
+    """
     raw = json.loads(open(path, encoding="utf-8").read())
     fmt = raw.get("format") if isinstance(raw, dict) else None
     if fmt != FORMAT:
         raise InvalidClaim(f"{path} is {fmt or 'a bare list'}, not {FORMAT}. {MIGRATION}")
-    return ([Claim(**c).validate() for c in raw["claims"]], raw.get("not_attempted") or [])
+    claims = [Claim(**c).validate() for c in raw["claims"]]
+    if registry is not None:
+        problems = resolve(claims, registry)
+        if problems:
+            raise InvalidClaim(f"{path}: " + "; ".join(problems))
+    return (claims, raw.get("not_attempted") or [])
 
 
-def merge(paths):
+def merge(paths, registry=None):
     """Read several claim sets as one answer, refusing a duplicate id.
 
     A set is one document with unique claim ids. Two emitters run over one corpus produce two
@@ -147,7 +177,7 @@ def merge(paths):
     """
     claims, not_attempted, seen = [], [], {}
     for path in paths:
-        loaded, skipped = load(path)
+        loaded, skipped = load(path, registry)
         for c in loaded:
             if c.id in seen:
                 raise InvalidClaim(

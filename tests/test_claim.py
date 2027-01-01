@@ -126,7 +126,8 @@ class EmitTest(unittest.TestCase):
 class HelperTest(unittest.TestCase):
     def base(self, **kw):
         args = dict(id="x", subject="s", claim="c", verdict="supported", kind="measured",
-                    mode="gate", basis="ran it; exit 0", emitted_by="test",
+                    mode="gate", basis="precedent.check; exit 0", command="precedent.check",
+                    emitted_by="test",
                     coverage={"n": 1, "of": 1, "unit": "u"},
                     cannot_see=["something"], falsifier="something else")
         args.update(kw)
@@ -142,6 +143,10 @@ class HelperTest(unittest.TestCase):
     def test_a_measured_claim_without_an_exit_code_is_refused(self):
         with self.assertRaises(InvalidClaim):
             self.base(basis="it looked fine").validate()
+
+    def test_a_measured_claim_without_a_command_id_is_refused(self):
+        with self.assertRaises(InvalidClaim):
+            self.base(command="").validate()
 
     def test_a_claim_with_no_blind_spot_is_refused(self):
         with self.assertRaises(InvalidClaim):

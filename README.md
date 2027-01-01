@@ -444,7 +444,7 @@ with the list in front of them rather than a warning they scrolled past.
 
 ```console
 $ pip install .
-$ python3 -m unittest discover -s tests -p "test_*.py"   # 178 tests, no dependencies
+$ python3 -m unittest discover -s tests -p "test_*.py"   # 179 tests, no dependencies
 $ python3 demo/run.py                                     # the loop, end to end
 ```
 
