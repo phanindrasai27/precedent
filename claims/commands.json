@@ -1,95 +1,109 @@
 {
-  "format": "commands/1",
-  "tool": "precedent",
-  "note": "The commands the principles grid runs for this tool. An id is `tool.name`; basis.commands resolves it here and runs the argv, no shell. A cell names an id, never a command line.",
-  "commands": {
-    "verify-precedent-p3": {
-      "argv": [
-        "python3",
-        "-m",
-        "unittest",
-        "tests.test_research"
-      ],
-      "cwd": ".",
-      "exit": 0,
-      "contains": "OK"
-    },
-    "verify-precedent-p5": {
-      "argv": [
-        "python3",
-        "demo/run.py"
-      ],
-      "cwd": ".",
-      "exit": 0,
-      "contains": "before the fix: exit 1"
-    },
-    "verify-precedent-p6": {
-      "argv": [
-        "python3",
-        "-m",
-        "unittest",
-        "tests.test_claim"
-      ],
-      "cwd": ".",
-      "exit": 0,
-      "contains": "OK"
-    },
-    "verify-precedent-p8": {
-      "argv": [
-        "python3",
-        "demo/run.py"
-      ],
-      "cwd": ".",
-      "exit": 0,
-      "contains": "check   before the fix"
-    },
-    "improve-precedent-p4": {
-      "argv": [
-        "python3",
-        "-m",
-        "unittest",
-        "tests.test_regressions"
-      ],
-      "cwd": ".",
-      "exit": 0,
-      "contains": "OK"
-    },
-    "improve-precedent-p6": {
-      "argv": [
-        "python3",
-        "-m",
-        "unittest",
-        "tests.test_claim"
-      ],
-      "cwd": ".",
-      "exit": 0,
-      "contains": "OK"
-    },
-    "check": {
-      "argv": [
-        "python3",
-        "demo/run.py"
-      ],
-      "exit": 0,
-      "contains": "claim   before the fix"
-    },
-    "demo": {
-      "argv": [
-        "python3",
-        "demo/run.py"
-      ],
-      "exit": 0,
-      "contains": "claim   before the fix"
-    },
-    "unchecked": {
-      "argv": [
-        "python3",
-        "-m",
-        "unittest",
-        "tests.test_unchecked"
-      ],
-      "exit": 0,
-      "contains": "OK"
-    }
+ "format": "commands/1",
+ "tool": "precedent",
+ "note": "The commands the principles grid runs for this tool. An id is `tool.name`; basis.commands resolves it here and runs the argv, no shell. A cell names an id, never a command line.",
+ "commands": {
+  "verify-precedent-p3": {
+   "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_research"
+   ],
+   "cwd": ".",
+   "exit": 0,
+   "contains": "OK"
+  },
+  "verify-precedent-p5": {
+   "argv": [
+    "python3",
+    "demo/run.py"
+   ],
+   "cwd": ".",
+   "exit": 0,
+   "contains": "before the fix: exit 1"
+  },
+  "verify-precedent-p6": {
+   "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_claim"
+   ],
+   "cwd": ".",
+   "exit": 0,
+   "contains": "OK"
+  },
+  "verify-precedent-p8": {
+   "argv": [
+    "python3",
+    "demo/run.py"
+   ],
+   "cwd": ".",
+   "exit": 0,
+   "contains": "check   before the fix"
+  },
+  "improve-precedent-p4": {
+   "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_regressions"
+   ],
+   "cwd": ".",
+   "exit": 0,
+   "contains": "OK"
+  },
+  "improve-precedent-p6": {
+   "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_claim"
+   ],
+   "cwd": ".",
+   "exit": 0,
+   "contains": "OK"
+  },
+  "check": {
+   "argv": [
+    "python3",
+    "demo/run.py"
+   ],
+   "exit": 0,
+   "contains": "claim   before the fix"
+  },
+  "demo": {
+   "argv": [
+    "python3",
+    "demo/run.py"
+   ],
+   "exit": 0,
+   "contains": "claim   before the fix"
+  },
+  "unchecked": {
+   "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_unchecked"
+   ],
+   "exit": 0,
+   "contains": "OK"
+  },
+  "claim": {
+   "argv": [
+    "make",
+    "check",
+    "claim"
+   ],
+   "setup": [
+    "make",
+    "case"
+   ],
+   "setup_timeout": 300,
+   "exit": 0,
+   "contains": "3/3 cases"
   }
+ }
 }
