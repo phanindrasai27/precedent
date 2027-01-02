@@ -9,6 +9,29 @@ permissions:
   contents: read
 
 jobs:
+  # The vendored branch is what every run exercised until now. The `try` branch in
+  # `precedent/claim.py` is the shared contract the family is moving toward, and it was the branch
+  # that raised on import: `load` was imported only by the vendored branch, so installing `basis`
+  # turned `import precedent.claim` into a NameError. A green CI that never installs `basis` could
+  # not see it, so this job installs it and asserts the shared branch is the one that answered.
+  with-basis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the sibling package the try branch imports
+        run: python3 -m pip install 'git+https://github.com/phanindrasai27/basis'
+      - name: the suite against the shared contract, not the vendored copy
+        run: |
+          python3 - <<'PY'
+          import precedent.claim as claim
+          assert claim.load_claims.__module__.startswith("basis."), claim.load_claims.__module__
+          print("claim binds from", claim.load_claims.__module__)
+          PY
+          python3 -m unittest discover -s tests -p "test_*.py"
+
   check:
     runs-on: ubuntu-latest
     steps:
