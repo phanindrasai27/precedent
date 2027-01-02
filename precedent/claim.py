@@ -30,7 +30,7 @@ from pathlib import Path
 
 try:  # the shared contract, if the `basis` package is installed alongside this one
     from basis.record import (Claim, InvalidClaim, dump as dump_claims,  # noqa: F401
-                              read as read_claims)
+                              load as load_claims, read as read_claims)
 except ImportError:  # otherwise the copy kept here, which is the same file
     from ._vendor.basis.record import (Claim, InvalidClaim, dump as dump_claims,  # noqa: F401
                                        load as load_claims, read as read_claims)
