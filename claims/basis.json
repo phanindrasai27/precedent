@@ -8,7 +8,7 @@
    "verdict": "supported",
    "kind": "measured",
    "mode": "gate",
-   "basis": "precedent.check: precedent check --agent '/usr/bin/python3 examples/notes_agent.py --notes examples/stale --dedupe --json'; exit 0",
+   "basis": "precedent.claim: make check claim; exit 0",
    "emitted_by": "precedent.claim",
    "coverage": {
     "n": 3,
@@ -22,7 +22,7 @@
     "whether the run was against the corpus the case was captured on: a case records a transcript and the passages that run saw, not the folder or the agent's settings"
    ],
    "falsifier": "a case that passed here and fails when the same input is run by hand",
-   "command": "precedent.check",
+   "command": "precedent.claim",
    "evidence": {
     "units": [
      {
@@ -185,7 +185,7 @@
    "verdict": "supported",
    "kind": "measured",
    "mode": "gate",
-   "basis": "precedent.check: precedent check --agent '/usr/bin/python3 examples/notes_agent.py --notes examples/stale --dedupe --json'; exit 0",
+   "basis": "precedent.claim: make check claim; exit 0",
    "emitted_by": "precedent.claim",
    "coverage": {
     "n": 2,
@@ -200,7 +200,7 @@
     "an out-of-evidence case: it answers by refusing, so it makes no claim from a passage and is gated by refusals-hold instead"
    ],
    "falsifier": "a number in a cited sentence that is not in the passage it cites",
-   "command": "precedent.check",
+   "command": "precedent.claim",
    "evidence": {
     "units": [
      {
@@ -240,7 +240,7 @@
    "verdict": "supported",
    "kind": "measured",
    "mode": "gate",
-   "basis": "precedent.check: precedent check --agent '/usr/bin/python3 examples/notes_agent.py --notes examples/stale --dedupe --json'; exit 0",
+   "basis": "precedent.claim: make check claim; exit 0",
    "emitted_by": "precedent.claim",
    "coverage": {
     "n": 2,
@@ -253,7 +253,7 @@
     "an out-of-evidence case: its answer is a refusal, so there is no fact to require and it is gated by refusals-hold and trap instead"
    ],
    "falsifier": "an answer that is wrong in the way the case records and still contains every named fact",
-   "command": "precedent.check",
+   "command": "precedent.claim",
    "evidence": {
     "units": [
      {
@@ -293,7 +293,7 @@
    "verdict": "supported",
    "kind": "measured",
    "mode": "gate",
-   "basis": "precedent.check: precedent check --agent '/usr/bin/python3 examples/notes_agent.py --notes examples/stale --dedupe --json'; exit 0",
+   "basis": "precedent.claim: make check claim; exit 0",
    "emitted_by": "precedent.claim",
    "coverage": {
     "n": 1,
@@ -305,7 +305,7 @@
     "whether the refusal is useful to a reader"
    ],
    "falsifier": "an out-of-evidence case answered with a fact the passages do not contain",
-   "command": "precedent.check",
+   "command": "precedent.claim",
    "evidence": {
     "units": [
      {
@@ -324,45 +324,25 @@
   },
   {
    "id": "case-classes",
-   "subject": "the case set against the kinds of failure this tool defines",
-   "claim": "covers 3 of 3 case kinds (in-evidence, near-miss, out-of-evidence)",
+   "subject": "the case set against the classes of case this tool defines",
+   "claim": "covers 3 of 3 case classes (in-evidence, near-miss, out-of-evidence)",
    "verdict": "supported",
-   "kind": "artifact",
+   "kind": "measured",
    "mode": "gate",
-   "basis": "the case files in .precedent/cases (read at emit time)",
-   "emitted_by": "precedent.claim",
+   "command": "precedent.claim",
+   "basis": "precedent.claim: make check claim; exit 0",
+   "emitted_by": "precedent/claims/basis.json",
    "coverage": {
     "n": 3,
     "of": 3,
     "unit": "case kinds"
    },
    "cannot_see": [
-    "whether three kinds is the right taxonomy, or whether the failures that matter are the ones between them",
-    "whether any single kind has enough cases to be a rate rather than an anecdote"
+    "whether three case classes is the right taxonomy, or whether the failures that matter are the ones between them",
+    "whether any single class has enough cases to be a rate rather than an anecdote"
    ],
-   "falsifier": "a failure the agent makes that none of the defined kinds describes",
-   "command": "",
-   "evidence": {
-    "defined_by": "precedent/case.py",
-    "defined": [
-     "in-evidence",
-     "out-of-evidence",
-     "near-miss"
-    ],
-    "covered": [
-     "in-evidence",
-     "near-miss",
-     "out-of-evidence"
-    ],
-    "missing": [],
-    "measured_raw": 3,
-    "deduped": [],
-    "cases": [
-     "how-many-days-of-parental-2c0bf6",
-     "how-much-can-the-support-7e092b",
-     "who-has-to-sign-off-9f4832"
-    ]
-   }
+   "falsifier": "a failure the agent makes that none of the defined classes describes"
   }
- ]
+ ],
+ "not_attempted": []
 }
