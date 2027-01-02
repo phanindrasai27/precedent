@@ -48,7 +48,12 @@ jobs:
       # set nobody runs is a document, not a check.
       - name: the claim set, resolved against this repository's command registry
         run: |
-          make claim STATE=demo/out/state
+          # The claim set is resolved through the registry below, which is where the id's declared
+          # setup lives. This step used to call `make claim STATE=demo/out/state` first, and that
+          # was the defect: the state lives in .precedent, which the id's setup builds, so the
+          # direct call found no cases and exited 2 on every run. One place builds the state, and
+          # it is the registry.
+          #
           # Ids resolve as `precedent.<name>` out of a family root, so the runner needs one that
           # holds this checkout under its own name. A bare checkout of this repository has no
           # directory called precedent beside it, and pointing the root at the repository itself
